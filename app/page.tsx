@@ -113,6 +113,7 @@ export default function Home() {
                 <h1 id="terminal-title">WELCOME TO<br />MY TERMINAL.</h1>
                 <p>A personal archive for rendered work, digital tools, downloads, and whichever signal is currently ruining my sleep schedule.</p>
                 <div className="identity-actions">
+                  <a className="signal-button" href="/null-hand/">PLAY NULL HAND</a>
                   <button type="button" className="signal-button" onClick={() => jump("archive", "RENDER VAULT // OPEN")}>OPEN RENDER VAULT</button>
                   <a className="quiet-button" href="/MOTTLE/">LAUNCH MOTTLE ↗</a>
                 </div>
@@ -137,8 +138,11 @@ export default function Home() {
           </aside>
 
           <section className="window applications-window" aria-labelledby="apps-title">
-            <div className="window-bar"><span id="apps-title">APPS://LAUNCHER</span><span>03 INSTALLED</span></div>
+            <div className="window-bar"><span id="apps-title">APPS://LAUNCHER</span><span>04 INSTALLED</span></div>
             <div className="app-list">
+              <a className="app-tile" href="/null-hand/">
+                <span className="app-icon" aria-hidden="true">N</span><span><b>NULL HAND</b><small>Cyberdeck deckbuilder</small></span><em>PLAY</em>
+              </a>
               <a className="app-tile app-tile--mottle" href="/MOTTLE/">
                 <span className="app-icon">M</span><span><b>MOTTLE</b><small>Image degradation &amp; mutation engine</small></span><em>OPEN ↗</em>
               </a>

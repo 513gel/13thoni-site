@@ -36,9 +36,18 @@ test("renders the 13th Oni personal terminal with its local applications", async
   assert.match(html, /13th Oni — Personal Terminal/i);
   assert.match(html, /href="\/MOTTLE\/"/i);
   assert.match(html, /href="\/PIXEL-FORGE\/"/i);
+  assert.match(html, /href="\/null-hand\/">PLAY NULL HAND<\/a>/);
   assert.doesNotMatch(html, /href="\/(FORMATKILLER|RHYTHMGRID|BASSLIQUID|LOOPFORGE)\//i);
   assert.match(html, /RENDER VAULT/);
   assert.doesNotMatch(html, /open\.spotify\.com/i);
+});
+
+test("launches NULL HAND on the established browser-save origin", async () => {
+  for (const path of ["/null-hand", "/null-hand/"]) {
+    const response = await request(path);
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), "https://null-hand-play.ninorex.chatgpt.site/");
+  }
 });
 
 test("adds the locked review drop to each 13OS Start menu without adding it to the launcher", async () => {

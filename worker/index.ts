@@ -70,6 +70,11 @@ const worker = {
       return Response.redirect(url.toString(), 301);
     }
 
+    if ((request.method === "GET" || request.method === "HEAD") && (url.pathname === "/null-hand" || url.pathname === "/null-hand/")) {
+      // Open the game as a top-level page on the origin that holds browser saves.
+      return Response.redirect("https://null-hand-play.ninorex.chatgpt.site/", 302);
+    }
+
     if (url.pathname === "/api/review-unlock") {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
       const reviewPin = env.REVIEW_PIN;
