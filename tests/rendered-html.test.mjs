@@ -42,12 +42,24 @@ test("renders the 13th Oni personal terminal with its local applications", async
   assert.doesNotMatch(html, /open\.spotify\.com/i);
 });
 
-test("launches NULL HAND on the established browser-save origin", async () => {
-  for (const path of ["/null-hand", "/null-hand/"]) {
-    const response = await request(path);
-    assert.equal(response.status, 302);
-    assert.equal(response.headers.get("location"), "https://null-hand-play.ninorex.chatgpt.site/");
-  }
+test("serves NULL HAND and its game data on the terminal origin", async () => {
+  const redirect = await request("/null-hand");
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.get("location"), "http://localhost/null-hand/");
+
+  const response = await request("/null-hand/");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>NULL HAND \| 13th Oni<\/title>/);
+  const script = html.match(/<script src="(releases\/[a-f0-9]+\/index\.js)">/);
+  assert.ok(script, "the browser loads the hosted Godot engine from a versioned path");
+  const release = "/null-hand/" + script[1].slice(0, -".js".length);
+  const engine = await request(release + ".wasm.gz");
+  assert.equal(engine.status, 200);
+  assert.deepEqual(new Uint8Array(await engine.arrayBuffer()).slice(0, 2), new Uint8Array([0x1f, 0x8b]));
+  const pack = await request(release + ".pck");
+  assert.equal(pack.status, 200);
+  assert.equal(new TextDecoder().decode(new Uint8Array(await pack.arrayBuffer()).slice(0, 4)), "GDPC");
 });
 
 test("adds the locked review drop to each 13OS Start menu without adding it to the launcher", async () => {
