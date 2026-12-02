@@ -373,6 +373,19 @@ h1 span:last-child { color: var(--lime); }
   .start-meta { margin-top: 8px; }
 }
 
+@media (max-height: 365px) and (orientation: landscape) {
+  .menu { padding-top: 46px; }
+  .menu-body > .eyebrow { display: none; }
+  .menu-body h1 { font-size: 38px; margin-block: 4px; }
+  .garage { gap: 4px; }
+  .car-specs > span { padding-block: 3px; }
+  .start-meta { margin-top: 3px; }
+}
+
+@media (max-height: 340px) and (orientation: landscape) {
+  .menu-body > .intro { display: none; }
+}
+
 @media (max-width: 390px) {
   .car-option { gap: 4px; font-size: 9px; }
   .car-option .paint { width: 8px; height: 8px; }
