@@ -7836,7 +7836,7 @@ const tutorial = (() => {
         </div>
         <div>
           <dt>Deep drift</dt>
-          <dd>Slide up while holding a side, or hold <kbd>Shift</kbd> while steering. Clean deep drifts through bends earn bonus points and take longer to straighten.</dd>
+          <dd>Slide up while holding a side, or hold <kbd>Shift</kbd> while steering. Slide down to ease back to a regular drift. Clean deep drifts earn bonus points in bends and take longer to straighten.</dd>
         </div>
         <div>
           <dt>Keep the run alive</dt>
@@ -8335,9 +8335,17 @@ game.addEventListener("pointerdown", event => {
 game.addEventListener("pointermove",event => {
   if (event.pointerId !== pointer) return;
   pointerSide = sideOf(event.clientX);
-  pointerAnchorY = Math.max(pointerAnchorY,event.clientY);
-  const rise = pointerAnchorY-event.clientY;
-  pointerDeep = rise >= pointerAngleThreshold * (pointerDeep ? .55 : 1);
+  const y = event.clientY;
+  if (pointerDeep) {
+    pointerAnchorY = Math.min(pointerAnchorY,y);
+    if (y-pointerAnchorY < pointerAngleThreshold*.55) return;
+    pointerDeep = false;
+  } else {
+    pointerAnchorY = Math.max(pointerAnchorY,y);
+    if (pointerAnchorY-y < pointerAngleThreshold) return;
+    pointerDeep = true;
+  }
+  pointerAnchorY = y;
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   game.addEventListener(type, event => {
