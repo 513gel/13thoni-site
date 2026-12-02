@@ -117,7 +117,7 @@ const worker = {
       return env.ASSETS.fetch(request);
     }
 
-    for (const app of ["FORMATKILLER", "RHYTHMGRID", "LOOPFORGE", "null-hand"]) {
+    for (const app of ["FORMATKILLER", "RHYTHMGRID", "LOOPFORGE", "null-hand", "thumb-drift"]) {
       if (url.pathname === `/${app}`) {
         url.pathname = `/${app}/`;
         return Response.redirect(url.toString(), 308);

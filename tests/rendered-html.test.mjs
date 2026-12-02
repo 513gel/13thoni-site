@@ -37,9 +37,24 @@ test("renders the 13th Oni personal terminal with its local applications", async
   assert.match(html, /href="\/MOTTLE\/"/i);
   assert.match(html, /href="\/PIXEL-FORGE\/"/i);
   assert.match(html, /href="\/null-hand\/">PLAY NULL HAND<\/a>/);
+  assert.match(html, /href="\/thumb-drift\/">PLAY THUMB DRIFT<\/a>/);
+  assert.match(html, /class="app-tile" href="\/thumb-drift\/"/);
   assert.doesNotMatch(html, /href="\/(FORMATKILLER|RHYTHMGRID|BASSLIQUID|LOOPFORGE)\//i);
   assert.match(html, /RENDER VAULT/);
   assert.doesNotMatch(html, /open\.spotify\.com/i);
+});
+
+test("serves the standalone Thumb Drift build on the terminal origin", async () => {
+  const redirect = await request("/thumb-drift");
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.get("location"), "http://localhost/thumb-drift/");
+
+  const response = await request("/thumb-drift/");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+  const html = Buffer.from(await response.arrayBuffer());
+  assert.match(html.toString("utf8",0,2048), /<title>Thumb Drift/);
+  assert.ok(html.equals(await readFile(new URL("../public/thumb-drift/index.html", import.meta.url))));
 });
 
 test("serves NULL HAND and its game data on the terminal origin", async () => {
