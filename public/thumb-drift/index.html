@@ -136,6 +136,29 @@ h1 span:last-child { color: var(--lime); }
 .launch { position: absolute; left: 50%; top: 46%; translate: -50% -50%; color: #ff8a61; }
 .launch[data-signal="green"] { color: #a1fbc2; }
 #launchText { font: italic 900 clamp(35px,7vw,101px)/.9 var(--heavy); letter-spacing: -.073em; white-space: nowrap; text-shadow: 3px 4px #131119, -2px -2px #131119, 0 0 23px #101119bd; }
+.drift-guide {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--slot-bottom) + var(--slot-height) + 13px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-items: center;
+  pointer-events: none;
+  color: #f4efdc;
+  font: 700 clamp(11px,2.7vw,14px)/1 var(--mono);
+  letter-spacing: .06em;
+  text-shadow: 1px 2px #11131c, 0 0 7px #11131c;
+}
+.drift-guide-side { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.drift-guide-side i {
+  width: .58em;
+  height: .58em;
+  border: solid #f0ce83;
+  border-width: 2px 2px 0 0;
+  filter: drop-shadow(1px 1px 2px #11131c);
+  rotate: 45deg;
+}
+.drift-guide-side:first-child i { rotate: -135deg; }
 /* Slot Counter cabinet, matched to the artwork in the review gallery. */
 .slot-counter {
   --slot-cut: 12px;
@@ -981,6 +1004,10 @@ h1 span:last-child { color: var(--lime); }
       </div>
       <div id="launch" class="launch" data-signal="red" role="status" hidden>
         <span id="launchText">READY?</span>
+      </div>
+      <div id="driftGuide" class="drift-guide" role="group" aria-label="Drift controls" hidden>
+        <span class="drift-guide-side"><i aria-hidden="true"></i><span id="driftGuideLeft">HOLD LEFT</span></span>
+        <span class="drift-guide-side"><span id="driftGuideRight">HOLD RIGHT</span><i aria-hidden="true"></i></span>
       </div>
       <div class="slot-counter">
         <div class="speed" role="group" aria-label="Speedometer">
@@ -6687,9 +6714,11 @@ const rangeDefaults = {masterVolume:.90,musicVolume:.70,effectsVolume:.84,bright
 const switchDefaults = {reducedEffects:null,showTelemetry:true,showTouchSplit:false,haptics:false};
 const supportsVibration = typeof navigator.vibrate === "function";
 const launchDuration = 1.72;
+const driftGuideDuration = 1.2;
 
 const views = Object.fromEntries([
   "score", "distance", "hit", "speed", "sound", "soundText", "pause", "pauseSound", "launch","launchText",
+  "driftGuide","driftGuideLeft","driftGuideRight",
   "carTop","carTurn","carRain",
   "menuBest", "menuControl", "record", "finalScore", "finalDistance", "finalBank", "finalKisses",
   "finalScrapes", "finalBest","finalNearMisses","finalEventPoints","patrolAlert","patrolTitle","patrolInstruction","wreckTitle"
@@ -6745,6 +6774,7 @@ let previousFrame = 0;
 let lastPreview = -Infinity;
 let lastHaptic = "";
 let launchElapsed = 0;
+let driftGuideDismissed = false;
 let resumeMode = "running";
 const hapticPatterns = { kiss:19,scrape:[27,10,18],wreck:[85,38,41] };
 
@@ -6853,6 +6883,8 @@ function refreshMenu() {
   label(views.soundText, settings.sound ? "ON" : "OFF");
   label(views.pauseSound, settings.sound ? "Sound on" : "Sound off");
   label(views.menuControl, touchPrimary.matches ? "Hold either side" : "A / D or ← / →");
+  label(views.driftGuideLeft, touchPrimary.matches ? "HOLD LEFT" : "HOLD A / ←");
+  label(views.driftGuideRight, touchPrimary.matches ? "HOLD RIGHT" : "HOLD D / →");
   const car=carHandling[previewCar];
   label(views.carTop,`${Math.round((MAX_STRAIGHT_SPEED+car.speed)*3.6)} KM/H`);
   label(views.carTurn,car.response<.86 ? "QUICKEST" : car.response<.96 ? "QUICK" : car.response>1.1 ? "HEAVY" : "BALANCED");
@@ -6891,6 +6923,13 @@ function sideOf(x) {
   return x < bounds.left + bounds.width / 2 ? -1 : 1;
 }
 
+function refreshDriftGuide() {
+  const atLaunch = mode === "countdown" || (mode === "running" && run.time < driftGuideDuration);
+  if (atLaunch && steeringInput()) driftGuideDismissed = true;
+  const hidden = !atLaunch || driftGuideDismissed;
+  if (views.driftGuide.hidden !== hidden) views.driftGuide.hidden = hidden;
+}
+
 function setMode(next) {
   mode = next;
   game.dataset.mode = next;
@@ -6902,6 +6941,7 @@ function setMode(next) {
   game.classList.toggle("crash", next === "impact" || next === "wrecked");
   views.pause.hidden = next !== "running" && next !== "countdown";
   views.launch.hidden = next !== "countdown" && next !== "running";
+  refreshDriftGuide();
 }
 
 function launchHUD(signal) {
@@ -6922,6 +6962,7 @@ function startRun() {
   raceProgress = beginRaceProgress(run);
   lastHaptic = "";
   launchElapsed=0;
+  driftGuideDismissed=false;
   accumulator = 0;
   setMode("countdown");
   launchHUD("red");
@@ -7071,6 +7112,7 @@ game.addEventListener("pointerdown", event => {
   pointer = event.pointerId;
   pointerSide = sideOf(event.clientX);
   game.setPointerCapture(pointer);
+  refreshDriftGuide();
   event.preventDefault();
 });
 game.addEventListener("pointermove",event => {
@@ -7091,6 +7133,7 @@ window.addEventListener("keydown", event => {
     event.preventDefault();
     if (settings.sound && (!audio || audio.context.state === "suspended")) activateAudio();
     steeringKeys.add(event.code);
+    refreshDriftGuide();
   }
   if (event.repeat) return;
   if (event.code === "KeyR" && mode !== "menu") {
@@ -7170,6 +7213,7 @@ function loop(now) {
       run.signal="off";
       views.launch.hidden=true;
     }
+    refreshDriftGuide();
     refreshHUD();
     drawWorld(run, settings.car, false, run.time + (run.wreck?.age || 0));
     if (run.wreck?.age >= .82) showWreck();
