@@ -24,7 +24,7 @@ const replayFixture = `
   }
 `;
 
-const legacySchemaFixture = `
+const legacySchemaFixture = hasAngle => `
   export class ThumbDriftScores {
     constructor(state) {
       this.db = state.storage.sql;
@@ -32,13 +32,14 @@ const legacySchemaFixture = `
     async fetch() {
       this.db.exec(\`CREATE TABLE thumb_drift_scores (
         id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
+        name TEXT NOT NULL CHECK (length(name) = 5 AND name NOT GLOB '*[^A-Z]*'),
         car TEXT NOT NULL,
         score INTEGER NOT NULL,
         distance REAL NOT NULL,
         scrapes INTEGER NOT NULL,
         kisses INTEGER NOT NULL,
         near_misses INTEGER NOT NULL,
+        ${hasAngle ? "angle_points INTEGER NOT NULL DEFAULT 0 CHECK (angle_points >= 0)," : ""}
         drift_seconds REAL NOT NULL,
         wet_drift_seconds REAL NOT NULL,
         freight_passes INTEGER NOT NULL,
@@ -47,8 +48,9 @@ const legacySchemaFixture = `
         reason TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       ) STRICT\`);
-      this.db.exec("INSERT INTO thumb_drift_scores VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        "1".repeat(64), "SABLE", "Sable 180", 1000, 930, 3, 2, 1, 12.4, 5.1, 1, 0, 29,
+      this.db.exec("CREATE INDEX thumb_drift_scores_rank ON thumb_drift_scores (score DESC, distance DESC, created_at ASC, id ASC)");
+      this.db.exec("INSERT INTO thumb_drift_scores VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${hasAngle ? "?, " : ""}?, ?, ?, ?, ?, ?, ?)",
+        "1".repeat(64), "SABLE", "Sable 180", 1000, 930, 3, 2, 1, ${hasAngle ? "24, " : ""}12.4, 5.1, 1, 0, 29,
         "Hard wall impact", "2026-01-02T03:04:05.000Z");
       return new Response(null, { status: 204 });
     }
@@ -58,8 +60,8 @@ const legacySchemaFixture = `
   }
 `;
 
-async function makeRuntime(directory, legacy = false) {
-  const source = legacy ? legacySchemaFixture : await readFile(workerSource, "utf8");
+async function makeRuntime(directory, legacy) {
+  const source = legacy ? legacySchemaFixture(legacy === "with-angle") : await readFile(workerSource, "utf8");
   const worker = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
   }).outputText;
@@ -101,7 +103,9 @@ test("SQLite Durable Object verifies, ranks, deduplicates, and persists scores a
     assert.deepEqual(await empty.json(), { entries: [], canSubmit: true });
 
     assert.equal((await post(runtime, { name: "SABLE", replay: "first" }, "https://other.local")).status, 403);
-    assert.equal((await post(runtime, { name: "SaBLE", replay: "first" })).status, 400);
+    for (const name of ["SaBLE", "", "   ", "ABCDEF", "A\n", "A\tB", "A\u0000B", "Ａ"]) {
+      assert.equal((await post(runtime, { name, replay: "first" })).status, 400, JSON.stringify(name));
+    }
     assert.equal((await post(runtime, { name: "SABLE", replay: "invalid" })).status, 422);
     const oversized = new ReadableStream({
       start(controller) {
@@ -125,8 +129,8 @@ test("SQLite Durable Object verifies, ranks, deduplicates, and persists scores a
     assert.ok(Number.isFinite(Date.parse(entry.createdAt)));
     const duplicate = await post(runtime, { name: "OTHER", replay: "first" });
     assert.deepEqual(await duplicate.json(), { entry });
-    assert.equal((await post(runtime, { name: "NIGHT", replay: "second" })).status, 200);
-    assert.equal((await post(runtime, { name: "DRIFT", replay: "third" })).status, 200);
+    assert.equal((await post(runtime, { name: "7", replay: "second" })).status, 200);
+    assert.equal((await post(runtime, { name: "D R!-", replay: "third" })).status, 200);
     await runtime.dispose();
     runtime = undefined;
 
@@ -134,8 +138,8 @@ test("SQLite Durable Object verifies, ranks, deduplicates, and persists scores a
     const reopened = await runtime.dispatchFetch(scoreUrl);
     const { entries } = await reopened.json();
     assert.deepEqual(entries.map(({ name, score, distance, anglePoints }) => [name, score, distance, anglePoints]), [
-      ["DRIFT", 1200, 1090, 47],
-      ["NIGHT", 1200, 1020, 18],
+      ["D R!-", 1200, 1090, 47],
+      ["7", 1200, 1020, 18],
       ["SABLE", 1000, 930, 0],
     ]);
   } finally {
@@ -146,12 +150,12 @@ test("SQLite Durable Object verifies, ranks, deduplicates, and persists scores a
   }
 });
 
-test("Adds angle points to an existing leaderboard while preserving scores and replay IDs", async () => {
+for (const legacy of ["before-angle","with-angle"]) test(`Accepts short names after the ${legacy} schema and preserves rankings`, async () => {
   const tempRoot = await realpath(tmpdir());
   const directory = await mkdtemp(join(tempRoot, "td-score-sqlite-"));
   let runtime;
   try {
-    runtime = await makeRuntime(directory, true);
+    runtime = await makeRuntime(directory, legacy);
     assert.equal((await runtime.dispatchFetch(scoreUrl)).status, 204);
     await runtime.dispose();
     runtime = undefined;
@@ -163,12 +167,19 @@ test("Adds angle points to an existing leaderboard while preserving scores and r
     assert.equal(entries.length, 1);
     assert.equal(entries[0].id, "1".repeat(64));
     assert.equal(entries[0].createdAt, "2026-01-02T03:04:05.000Z");
-    assert.equal(entries[0].anglePoints, 0);
+    assert.equal(entries[0].anglePoints, legacy === "with-angle" ? 24 : 0);
     assert.equal(entries[0].score, 1000);
     const duplicate = await post(runtime, { name: "OTHER", replay: "first" });
     assert.deepEqual(await duplicate.json(), { entry: entries[0] });
-    const posted = await post(runtime, { name: "DRIFT", replay: "third" });
-    assert.equal((await posted.json()).entry.anglePoints, 47);
+    const symbolOnly = await post(runtime, { name: "!", replay: "second" });
+    assert.equal(symbolOnly.status, 200);
+    assert.equal((await symbolOnly.json()).entry.name, "!");
+    const posted = await post(runtime, { name: " Z ? ", replay: "third" });
+    assert.equal(posted.status, 200);
+    const latest = await runtime.dispatchFetch(scoreUrl);
+    const board = await latest.json();
+    assert.deepEqual(board.entries.map(entry=>entry.name), [" Z ? ", "!", "SABLE"]);
+    assert.equal(board.entries[0].anglePoints, 47);
   } finally {
     await runtime?.dispose();
     if (dirname(directory) === tempRoot && basename(directory).startsWith("td-score-sqlite-")) {

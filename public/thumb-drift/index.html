@@ -899,7 +899,7 @@ h1 span:last-child { color: var(--lime); }
 .td-score-entry[open] summary::after { transform: translateY(-25%) rotate(225deg); }
 .td-score-entry summary:focus-visible { outline: 2px solid var(--score-mint); outline-offset: -2px; }
 .td-score-name-line { color: #e6ece9; font: 700 14px/1.2 var(--ui); overflow-wrap: anywhere; }
-.td-score-name-line strong { color: var(--score-mint); font-family: var(--mono); letter-spacing: .05em; }
+.td-score-name-line strong { color: var(--score-mint); font-family: var(--mono); letter-spacing: .05em; white-space: pre; }
 .td-score-total-line { color: #d7d4ca; font: 500 12px/1.2 var(--mono); }
 .td-score-total-line strong { color: var(--score-gold); font-size: 15px; font-variant-numeric: tabular-nums; }
 
@@ -939,9 +939,10 @@ h1 span:last-child { color: var(--lime); }
 
 .td-score-slots button[data-current="true"] { border-bottom-color: var(--score-gold); background: #ffc76a19; }
 
-.td-score-alphabet { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.td-score-alphabet, .td-score-symbols { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.td-score-symbols { margin-top: 6px; }
 
-.td-score-alphabet button {
+.td-score-alphabet button, .td-score-symbols button {
   min-height: 39px;
   padding: 0;
   border: 0;
@@ -952,8 +953,12 @@ h1 span:last-child { color: var(--lime); }
   cursor: pointer;
 }
 
+.td-score-symbols button { background: #222c3f; color: var(--score-mint); }
+.td-score-symbols [data-character=" "] { grid-column: span 2; font-size: 12px; }
 .td-score-alphabet button:hover,
-.td-score-alphabet button:active { color: #191323; background: var(--score-mint); }
+.td-score-alphabet button:active,
+.td-score-symbols button:hover,
+.td-score-symbols button:active { color: #191323; background: var(--score-mint); }
 
 .td-score-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; margin-top: 12px; }
 
@@ -984,8 +989,8 @@ h1 span:last-child { color: var(--lime); }
   .td-score-hint { margin-bottom: 4px; }
   .td-score-slots { margin-bottom: 7px; }
   .td-score-slots button { min-height: 36px; font-size: 27px; }
-  .td-score-alphabet { grid-template-columns: repeat(13,minmax(0,1fr)); }
-  .td-score-alphabet button { min-height: 34px; }
+  .td-score-alphabet, .td-score-symbols { grid-template-columns: repeat(13,minmax(0,1fr)); }
+  .td-score-alphabet button, .td-score-symbols button { min-height: 34px; }
   .td-score-actions { margin-top: 7px; }
   .td-score-backspace, .td-score-submit { min-height: 35px; }
 }
@@ -1092,6 +1097,312 @@ h1 span:last-child { color: var(--lime); }
   .td-tutorial-rules dd { font-size: 13px; }
   .td-tutorial-actions { padding-top: 8px; padding-bottom: 10px; }
 }
+
+/* Garage and race overlays share the same graphite, ice and hi-vis palette. */
+:root {
+  --ink: #f2f5f5;
+  --muted: #aebcc0;
+  --lime: #ccff46;
+  --aqua: #83dcf2;
+  --red: #ff806b;
+  --line: #a8c1c647;
+  --racer-steel: #18262c;
+  --racer-cut: polygon(0 0, 100% 0, 100% 66%, calc(100% - 13px) 100%, 0 100%);
+}
+
+.game[data-mode="menu"] .grade {
+  background:
+    linear-gradient(90deg, #080e11f7 0%, #0a1319df 30%, #12212747 59%, transparent 80%),
+    linear-gradient(180deg, #091318a3, transparent 36%, #090e12a8 100%);
+}
+
+.top {
+  border-bottom: 0;
+  background: linear-gradient(90deg, #88aab061, #78959b1c 70%, transparent) bottom / 100% 1px no-repeat;
+}
+
+.top::after {
+  content: "";
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 66px;
+  height: 2px;
+  background: repeating-linear-gradient(112deg, var(--lime) 0 14px, transparent 15px 20px);
+}
+
+.route { color: #d5e4e6; font-style: italic; }
+.outline {
+  border: 0;
+  border-bottom: 1px solid #71959f77;
+  background: linear-gradient(115deg, #23373e, #101a1f 76%, #101a1f);
+  color: var(--aqua);
+}
+.outline:focus-visible { outline-offset: 2px; }
+
+.menu-body .eyebrow {
+  color: #c9e3e7;
+  font-style: italic;
+  letter-spacing: .14em;
+}
+.menu-body .eyebrow > span {
+  width: 29px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--lime) 0 6px, transparent 6px 10px);
+}
+
+.menu-body h1 {
+  line-height: .82;
+  letter-spacing: -.085em;
+  filter: drop-shadow(3px 5px 0 #030708);
+}
+.menu-body h1 span {
+  flex: none;
+  width: max-content;
+  padding-inline-end: .07em;
+  color: #ebf5f6;
+  background: linear-gradient(#f3fdff 11%, #dbe6eb 49%, #90a9b4 50%, #effbff 91%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.menu-body h1 span:last-child {
+  color: var(--lime);
+  background-image: linear-gradient(#ecffb0 4%, var(--lime) 46%, #92c92f 47%, #cfff57 92%);
+}
+.intro { color: #d0e1e4; }
+
+.garage-toolbar { box-shadow: 0 1px #8da0a43d; }
+.garage-record { color: #c0d0d5; letter-spacing: .02em; }
+.garage-tabs { gap: 2px; }
+.garage-tabs button {
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: #bacbd0;
+  font-style: italic;
+  text-transform: uppercase;
+}
+.garage-tabs button:hover, .garage-tabs button[aria-pressed="true"] {
+  color: var(--lime);
+  border-bottom-color: var(--lime);
+  background: linear-gradient(180deg, transparent, #ccff4616);
+}
+.garage { column-gap: 6px; row-gap: 3px; }
+.car-option, .car-option[data-locked="true"] {
+  justify-content: flex-start;
+  border-color: transparent;
+  border-bottom-color: #9db6bb48;
+  background: linear-gradient(95deg, #111d22e3, #10191e55 88%, transparent);
+  color: #e3eeef;
+}
+.car-option .paint {
+  width: 4px;
+  height: 12px;
+  margin-inline: 2px;
+}
+.car-option strong { font-style: italic; }
+.car-option small { color: #b8c9cd; }
+.car-option[data-locked="true"] { color: #acbfc2; }
+.car-option:hover, .car-option[data-locked="true"]:hover {
+  border-color: transparent;
+  border-bottom-color: #a1d2de91;
+  background: linear-gradient(100deg, #24383f, #111a20a3);
+  color: #f6fbfa;
+}
+.car-option[aria-pressed="true"],
+.car-option[data-locked="true"][aria-pressed="true"] {
+  border-color: transparent;
+  border-bottom-color: var(--lime);
+  background:
+    repeating-linear-gradient(115deg, #ffffff00 0 5px, #d6ff6740 6px 7px) right / 18px 100% no-repeat,
+    linear-gradient(100deg, #263923, #172726 73%, #304432);
+  color: var(--lime);
+}
+.car-option:focus-visible { outline-offset: -2px; }
+
+.car-specs {
+  border: 0;
+  background: linear-gradient(90deg, #8aadae1c, #7fa3ab08);
+  box-shadow: inset 0 1px #a6b6bc36, inset 0 -1px #a6b6bc2b;
+}
+.car-specs > span + span { border-left-color: #a6b6bc2b; }
+.car-specs small { color: #bfd0d4; }
+.car-specs strong { color: #e5f3f5; font-style: italic; }
+
+.primary, .dock-start {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+}
+.primary {
+  color: #101b0c;
+  font-style: italic;
+  letter-spacing: .055em;
+}
+.primary::before, .dock-start::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: var(--racer-cut);
+}
+.primary::before {
+  background:
+    repeating-linear-gradient(116deg, #1d360600 0 6px, #2e510b2f 7px 9px) left / 8px 100% no-repeat,
+    linear-gradient(171deg, #ebffa0, var(--lime) 52%, #aee83a);
+}
+.dock-start::before {
+  background: linear-gradient(90deg, #83dcf2 0 2px, transparent 2px), linear-gradient(112deg, #2d4650, #112027 82%);
+}
+.primary:hover, .dock-start:hover { background: transparent; }
+.primary:hover::before { background: #e6ff8b; }
+.dock-start:hover::before { background: #2d4e59; }
+.dock-start small { color: #d1e8ed; }
+
+.garage-shortcuts { column-gap: 13px; }
+.garage-shortcut {
+  --action-color: var(--aqua);
+  border: 0;
+  border-bottom: 1px solid #859ba36c;
+  background: linear-gradient(103deg, #17252cc7, transparent);
+}
+.garage-shortcut--awards { --action-color: #dfefb2; }
+.garage-shortcut:hover, .garage-shortcut:focus-visible {
+  background: linear-gradient(103deg, #263f44, transparent);
+  border-bottom-color: var(--action-color);
+}
+.garage-shortcut small { color: #c8d8db; }
+.start-meta button { font-style: italic; }
+
+.garage-workbench {
+  --workbench-line: #b3c4c53c;
+  --workbench-light: #edf3f4;
+  --workbench-note: #b9c9cc;
+}
+.garage-workbench-nav {
+  background: linear-gradient(94deg, #0d161bdc, #253740e6);
+  border-bottom-color: #8fa5ae64;
+}
+.garage-panel {
+  border-top: 1px solid #8fa5ae64;
+  border-bottom: 0;
+  background:
+    linear-gradient(132deg, #6a879039, transparent 44%),
+    linear-gradient(115deg, #142127f5, #0b1419f5);
+}
+.garage-panel-head h2 { color: var(--aqua); }
+.garage-panel-head select, .garage-filters select {
+  border-bottom-color: #a6bfc985;
+  background: var(--racer-steel);
+}
+.garage-part[data-state="equipped"] {
+  background: linear-gradient(90deg, #c9ff4626, transparent 76%);
+}
+.garage-part:hover, .garage-achievement-summary:hover { background: #afeaff11; }
+
+.td-tutorial, .td-score-dialog, .result-card {
+  border: 0;
+  border-top: 2px solid var(--overlay-accent, var(--aqua));
+  background:
+    repeating-linear-gradient(132deg, #b8dde319 0 2px, transparent 2px 9px) top right / 63px 15px no-repeat,
+    linear-gradient(148deg, #293e46 0, #131f25 30%, #10191e 100%);
+  box-shadow: 0 20px 65px #02090ed9;
+}
+.td-tutorial::backdrop, .td-score-dialog::backdrop {
+  background: #080f13ba;
+}
+.td-tutorial-header h2, .td-score-header h2 {
+  color: var(--overlay-accent, var(--aqua));
+  text-shadow: 1px 3px #060c0e;
+}
+.td-tutorial-close, .td-score-close { color: #d4e6e7; }
+.td-tutorial-rules dt { color: var(--aqua); font-style: italic; }
+.td-tutorial-actions button, .td-score-submit {
+  border-color: #e3ff99;
+  background: var(--lime);
+  color: #111b0f;
+  font-style: italic;
+}
+.td-tutorial-actions button:hover, .td-score-submit:not(:disabled):hover { background: #e6ff8b; }
+
+.td-score-dialog { --overlay-accent: var(--lime); --score-mint: var(--aqua); --score-gold: var(--lime); }
+.td-score-header {
+  border-bottom-color: #a8c5cb50;
+  background: linear-gradient(103deg, #223239, #18272c);
+}
+.td-score-entry { border-bottom-color: #a8c5cb51; }
+.td-score-entry:hover, .td-score-entry[open] {
+  background: linear-gradient(98deg, #84a6b125, transparent);
+}
+.td-score-name-line { font-style: italic; }
+.td-score-total-line strong { color: var(--lime); }
+.td-score-slots button, .td-score-alphabet button { border-color: #8bb5c372; }
+.td-score-alphabet button { background: linear-gradient(150deg, #2b4047, #17232a); }
+.td-score-alphabet button:hover, .td-score-alphabet button:active { background: var(--aqua); }
+
+#paused { background: radial-gradient(ellipse at 46% 45%, #172329d6 8%, #080f14f0 68%, #080f148f); }
+.pause-head { border-bottom: 1px solid #8db0b956; }
+.pause-head h2 { color: var(--aqua); text-shadow: 2px 3px #071015; }
+.pause-head .primary { border-radius: 0; }
+.settings legend { color: var(--lime); font: bold italic 13px var(--mono); text-transform: uppercase; }
+.select-setting select, .settings-sound {
+  border: 0;
+  border-bottom: 1px solid #7a9aa3a0;
+  border-radius: 0;
+  background: var(--racer-steel);
+}
+.range-setting output { color: #c0dddf; }
+.pause-foot .secondary { color: #d4e8ed; }
+
+#wrecked { background: linear-gradient(145deg, #260c0cac, #090e13b8 57%); }
+#wrecked .result-card { --overlay-accent: var(--red); }
+#wrecked h2 { color: #ffe8e1; text-shadow: 2px 3px #1b0a0b; }
+.final-score { color: var(--lime); font-style: italic; }
+.results div { border-top-color: #9db5bf42; }
+.results dd { font-variant-numeric: tabular-nums; }
+
+#launchText {
+  text-shadow: 2px 4px #071010, 4px 7px #07101091, 0 1px 23px #061219;
+  font-variant-numeric: tabular-nums;
+}
+.launch[data-signal="red"] { color: #ff9d87; }
+.launch[data-signal="amber"] { color: #ffd783; }
+.launch[data-signal="green"] { color: var(--lime); }
+.launch:is([data-count="3"],[data-count="2"],[data-count="1"]) #launchText {
+  font-size: clamp(61px, 15vw, 145px);
+}
+
+@media (min-width: 900px) {
+  .garage-toolbar, .garage, .car-specs, .start-actions, .garage-shortcuts, .start-meta {
+    width: min(100%, 418px);
+  }
+  .garage-record, .garage-tabs button, .car-option, .car-specs strong { font-size: 11px; }
+  .car-option small { font-size: 10px; }
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  .game[data-mode="menu"] .grade {
+    background: linear-gradient(180deg, #091216ce, #0710141a 24%, #09131602 39%, #081115aa 62%, #080f13f5 85%);
+  }
+}
+
+@media (max-width: 390px) {
+  .garage { column-gap: 5px; }
+  .car-option .paint { margin-inline: 1px; }
+  .garage-shortcuts { column-gap: 8px; }
+}
+
+@media (max-height: 670px) and (orientation: portrait) {
+  .td-tutorial-header { padding-top: 7px; }
+  .td-tutorial-rules > div { padding-block: 7px; }
+  .td-tutorial-rules dd { font-size: 13px; }
+  .td-tutorial-actions { padding-block: 9px; }
+}
+
+@media (forced-colors: active) {
+  .menu-body h1 span { color: CanvasText; background: none; -webkit-text-fill-color: currentColor; }
+  .primary, .dock-start { border: 1px solid ButtonText; color: ButtonText; }
+  .car-option[aria-pressed="true"], .garage-tabs button[aria-pressed="true"] { border-bottom-color: Highlight; }
+}
 </style>
 </head>
 <body>
@@ -1144,8 +1455,8 @@ h1 span:last-child { color: var(--lime); }
         <strong id="patrolTitle"></strong>
         <span id="patrolInstruction"></span>
       </div>
-      <div id="launch" class="launch" data-signal="red" role="status" hidden>
-        <span id="launchText">READY?</span>
+      <div id="launch" class="launch" data-signal="red" data-count="3" role="status" hidden>
+        <span id="launchText">3</span>
       </div>
       <div id="driftGuide" class="drift-guide" role="group" aria-label="Drift controls" hidden>
         <span class="drift-guide-side"><i aria-hidden="true"></i><span id="driftGuideLeft">HOLD LEFT</span></span>
@@ -5050,7 +5361,7 @@ const trafficProfiles = {
   van:{rear:-1.88,front:1.88,width:.96,deck:1.13,roof:2.02,rearCab:-1.86,backGlass:-1.83,roofBack:-1.78,roofFront:.70,
     frontGlass:1.56,rearTire:-1.20,frontTire:1.22,color:"#8caeab",top:"#bcccbf",trim:"#416a69"},
   pickup:{rear:-2.24,front:2.23,width:1.00,deck:.86,roof:1.59,rearCab:-.62,backGlass:-.62,roofBack:-.51,roofFront:.68,
-    frontGlass:1.24,rearTire:-1.59,frontTire:1.56,color:"#b37957",top:"#d2986f",trim:"#583e3c"},
+    frontGlass:1.24,rearTire:-1.59,frontTire:1.56,color:"#b37957",top:"#d2986f",shade:"#765143",trim:"#583e3c"},
   taxi:{rear:-2.28,front:2.27,width:.94,deck:.66,roof:1.43,rearCab:-1.52,backGlass:-1.50,roofBack:-.92,roofFront:.63,
     frontGlass:1.35,rearTire:-1.54,frontTire:1.54,color:"#9c873d",top:"#e2c773",trim:"#695335"},
   patrol:{rear:-2.24,front:2.25,width:.95,deck:.67,roof:1.39,rearCab:-1.47,backGlass:-1.44,roofBack:-.88,roofFront:.58,
@@ -5071,13 +5382,51 @@ function trafficWheel(mesh,x,z,radius,depth=.205,center=radius,wheel) {
   }
 }
 
+function buildPickupHull(mesh,p) {
+  const {rear,front,width,deck,rearCab,color,top,trim}=p;
+  const f=trafficLocalFrame;
+  const back=f(rear), nose=f(front), cab=f(rearCab), bedBack=f(rear+.13);
+  const inner=width-.16;
+  const floor=deck-.036, rails=deck+.17, tailgate=deck+.145;
+  const planks=["#745646","#906a50","#82604d","#987458","#7b5848","#8d674e","#805e49"];
+
+  // Give the bed its own floor instead of drawing it over the full body deck.
+  ground(mesh,back,nose,-width,width,.30,color,MAT.enamel);
+  ground(mesh,cab,nose,-width,width,deck,color,MAT.enamel,{lights:[.94,.92,1.05,1.05]});
+  cross(mesh,nose,-width,width,.30,deck,color,MAT.enamel);
+  cross(mesh,back,-width,width,.30,floor,color,MAT.enamel);
+  cross(mesh,back,-width,width,floor,tailgate,p.shade,MAT.enamel);
+  cross(mesh,bedBack,-inner,inner,floor,tailgate,trim,MAT.steel);
+  cross(mesh,cab,-inner,inner,floor,deck,trim,MAT.steel);
+  ground(mesh,back,bedBack,-width,width,tailgate,top,MAT.enamel);
+  for (const side of [-1,1]) {
+    const edge=side*width, inside=side*inner;
+    plane(mesh,back,bedBack,edge,.30,tailgate,color,MAT.enamel);
+    plane(mesh,bedBack,cab,edge,.30,rails,color,MAT.enamel,{lights:[.72,.72,.96,.96]});
+    plane(mesh,cab,nose,edge,.30,deck,color,MAT.enamel,{lights:[.72,.72,.96,.96]});
+    plane(mesh,bedBack,cab,inside,floor,rails,trim,MAT.steel);
+    ground(mesh,bedBack,cab,inside,edge,rails,top,MAT.enamel);
+    cross(mesh,bedBack,inside,edge,tailgate,rails,color,MAT.enamel);
+    cross(mesh,cab,inside,edge,deck,rails,color,MAT.enamel);
+  }
+  // Planks and seams meet edge to edge in the same plane.
+  for (let i=0;i<planks.length;i++) {
+    const left=mix(-inner,inner,i/planks.length), right=mix(-inner,inner,(i+1)/planks.length);
+    const seam=i===planks.length-1 ? right : right-.025;
+    ground(mesh,bedBack,cab,left,seam,floor,planks[i],MAT.rust,{lights:[.91,.91,1,1]});
+    if (seam<right) ground(mesh,bedBack,cab,seam,right,floor,"#46342f",MAT.solid);
+  }
+}
+
 function buildCivilianBody(type,appearance) {
   const original = trafficProfiles[type];
-  const p = appearance ? {...original,color:appearance.body,top:appearance.top,trim:appearance.sill} : original;
+  const p = appearance ? {...original,color:appearance.body,top:appearance.top,shade:appearance.shade || original.shade,
+    trim:appearance.sill} : original;
   const {rear,front,width,deck,roof,rearCab,backGlass,roofBack,roofFront,frontGlass}=p;
   const f=trafficLocalFrame;
   const mesh=[];
-  block(mesh,f(rear),f(front),-width,width,.30,deck,p.color,MAT.enamel);
+  if (type==="pickup") buildPickupHull(mesh,p);
+  else block(mesh,f(rear),f(front),-width,width,.30,deck,p.color,MAT.enamel);
   block(mesh,f(rear-.045),f(front+.038),-width-.01,width+.01,.237,.432,p.trim,MAT.enamel);
   const upper=width*(type==="van" ? .91 : .785);
   const shoulder=width*.94;
@@ -5097,10 +5446,6 @@ function buildCivilianBody(type,appearance) {
     const sideLow=side*(shoulder+.011), sideHigh=side*(upper+.021);
     face(mesh,[[sideLow,deck+.088,rearCab+.136],[sideLow,deck+.088,frontGlass-.205],
       [sideHigh,roof-.099,roofFront-.081],[sideHigh,roof-.099,roofBack+.061]],"#47505b",MAT.glass);
-    if (type==="pickup") {
-      block(mesh,f(rear+.04),f(rearCab),side*(width-.16),side*(width+.004),deck-.019,deck+.188,p.color,MAT.enamel);
-      plane(mesh,f(rear+.09),f(rearCab-.08),side*(width-.167),deck+.01,deck+.16,p.trim,MAT.steel);
-    }
     if (type==="taxi" || type==="patrol" || type==="van") {
       const mark = type==="taxi" ? "#d6d5a6" : type==="patrol" ? "#3d5780" : "#426d72";
       plane(mesh,f(rear+.11),f(front-.058),side*(width+.009),deck*.69,deck*.85,mark,MAT.enamel);
@@ -5117,10 +5462,6 @@ function buildCivilianBody(type,appearance) {
   }
   cross(mesh,f(front+.05),-width*.47,width*.47,deck*.53,deck*.79,"#303744",MAT.grating);
   cross(mesh,f(rear-.055),-.208,.208,.432,.553,"#bebead",type==="patrol" ? MAT.patrol : MAT.plateB);
-  if (type==="pickup") {
-    cross(mesh,f(rear-.057),-width*.73,width*.73,deck*.85,deck+.16,appearance?.shade || "#765143",MAT.steel);
-    ground(mesh,f(rear+.12),f(rearCab-.03),-width*.76,width*.76,deck+.004,"#644d47",MAT.steel);
-  }
   if (type==="taxi") block(mesh,f(-.19),f(.25),-.26,.26,roof-.028,roof+.184,"#ffe3a6",MAT.enamel,{emit:.68});
   if (type==="patrol") {
     block(mesh,f(-.25),f(.17),-.64,.64,roof-.029,roof+.065,"#263143",MAT.enamel);
@@ -6660,8 +7001,28 @@ function updateAudio(run, active, enabled, carIndex) {
   set(audio.voices.wall.gain, playing && run.contact ? (run.contact === "kiss" ? .10 : .21) : 0, .045);
 }
 
-function tone() {
+function tone(count = 0) {
   if (!audio) return;
+  if (count > 0) {
+    const { context,effects } = audio;
+    if (context.state !== "running") return;
+    const now = context.currentTime;
+    const pulse = context.createOscillator();
+    const envelope = gain(context,effects);
+    pulse.type = "triangle";
+    pulse.frequency.value = count === 1 ? 514 : 393;
+    pulse.connect(envelope);
+    envelope.gain.setValueAtTime(.001,now);
+    envelope.gain.linearRampToValueAtTime(.135,now+.012);
+    envelope.gain.exponentialRampToValueAtTime(.001,now+.13);
+    pulse.onended = () => {
+      pulse.disconnect();
+      envelope.disconnect();
+    };
+    pulse.start(now);
+    pulse.stop(now+.135);
+    return;
+  }
   if (audio.ready) playSample("start", .31, 0);
   else audio.pendingStart = true;
 }
@@ -7096,6 +7457,9 @@ function showGarageUnlocks(entries) {
 const leaderboard = (() => {
   const endpoint = "/thumb-drift/api/scores";
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const numbersAndSymbols = "0123456789!?.+_@#&*-";
+  const tagSize = 5;
+  const allowedCharacters = alphabet + numbersAndSymbols + " ";
   const initialsKey = "thumb-drift-high-score-name";
   const integer = new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
   const decimal = new Intl.NumberFormat("en-US",{maximumFractionDigits:1});
@@ -7107,7 +7471,7 @@ const leaderboard = (() => {
   let canSubmit = true;
   let posting = false;
   let boardRequest;
-  let letters = Array(5).fill("");
+  let tag = [];
   let cursor = 0;
 
   function make(tag, className, text) {
@@ -7130,6 +7494,11 @@ const leaderboard = (() => {
 
   function durationText(seconds) {
     return `${Math.floor(seconds/60)}:${String(Math.floor(seconds)%60).padStart(2,"0")}`;
+  }
+
+  function validTag(name) {
+    return name.length <= tagSize && name.trim().length > 0 &&
+      [...name].every(character=>allowedCharacters.includes(character));
   }
 
   function scoreRow(entry,highlight) {
@@ -7216,13 +7585,14 @@ const leaderboard = (() => {
 
   function syncEntry() {
     ui.slots.forEach((slot,index) => {
-      slot.textContent = letters[index] || "–";
+      const character = tag[index];
+      slot.textContent = character === " " ? "␣" : character || "–";
       slot.dataset.current = String(index === cursor);
-      slot.setAttribute("aria-label",`Letter ${index+1}, ${letters[index] || "blank"}`);
+      slot.setAttribute("aria-label",`Character ${index+1}, ${character === " " ? "Space" : character || "empty"}`);
     });
-    ui.backspace.disabled = posting || !letters.some(Boolean);
-    ui.submit.disabled = posting || !letters.every(Boolean);
-    ui.letterKeys.forEach(key=>{key.disabled = posting;});
+    ui.backspace.disabled = posting || !tag.length;
+    ui.submit.disabled = posting || !validTag(tag.join(""));
+    ui.characterKeys.forEach(key=>{key.disabled = posting;});
     ui.slots.forEach(slot=>{slot.disabled = posting;});
     ui.submit.textContent = posting ? "Posting…" : "Post score";
   }
@@ -7236,25 +7606,24 @@ const leaderboard = (() => {
     ui.entryStatus.textContent = "";
     let saved = "";
     try { saved = localStorage.getItem(initialsKey) || ""; } catch {}
-    letters = /^[A-Z]{5}$/.test(saved) ? [...saved] : Array(5).fill("");
-    cursor = 0;
+    tag = validTag(saved) ? [...saved] : [];
+    cursor = tag.length;
     syncEntry();
   }
 
-  function setLetter(letter) {
-    if (posting || cursor >= letters.length) return;
-    letters[cursor++] = letter;
+  function setCharacters(text) {
+    if (posting || cursor >= tagSize || !text) return;
+    const characters = [...text.replace(/[a-z]/g,character=>character.toUpperCase())];
+    if (!characters.every(character=>allowedCharacters.includes(character))) return;
+    for (const character of characters.slice(0,tagSize-cursor)) tag[cursor++] = character;
     ui.entryStatus.textContent = "";
     syncEntry();
   }
 
-  function eraseLetter() {
-    if (posting || !letters.some(Boolean)) return;
-    // Backspace clears the previous typed letter, or the first filled slot at the start.
-    const pastEnd = cursor === letters.length;
-    if (pastEnd || cursor > 0 && !letters[cursor]) cursor--;
-    while (cursor > 0 && !letters[cursor]) cursor--;
-    letters[cursor] = "";
+  function eraseCharacter() {
+    if (posting || !tag.length) return;
+    cursor = Math.max(0,cursor-1);
+    tag.splice(cursor,1);
     ui.entryStatus.textContent = "";
     syncEntry();
   }
@@ -7262,8 +7631,8 @@ const leaderboard = (() => {
   async function submitName(event) {
     event.preventDefault();
     const replay = runReplay;
-    const name = letters.join("");
-    if (posting || !hosted || !replay || !canSubmit || !/^[A-Z]{5}$/.test(name)) return;
+    const name = tag.join("");
+    if (posting || !hosted || !replay || !canSubmit || !validTag(name)) return;
     posting = true;
     syncEntry();
     ui.title.focus({preventScroll:true});
@@ -7327,9 +7696,10 @@ const leaderboard = (() => {
         <ol class="td-score-list" role="list"></ol>
       </section>
       <form class="td-score-form" hidden>
-        <p class="td-score-hint">Enter five letters for the public board.</p>
-        <div class="td-score-slots" role="group" aria-label="Five-letter name"></div>
+        <p class="td-score-hint">Enter up to five characters.</p>
+        <div class="td-score-slots" role="group" aria-label="Score tag"></div>
         <div class="td-score-alphabet" role="group" aria-label="Alphabet"></div>
+        <div class="td-score-symbols" role="group" aria-label="Space, numbers and punctuation"></div>
         <div class="td-score-actions">
           <button class="td-score-backspace" type="button">Backspace</button>
           <button class="td-score-submit" type="submit" disabled>Post score</button>
@@ -7337,20 +7707,22 @@ const leaderboard = (() => {
         <p class="td-score-entry-status" role="status"></p>
       </form>`;
     const pick = selector => dialog.querySelector(selector);
-    const slots = letters.map((_,index)=>{
+    const slots = Array.from({length:tagSize},(_,index)=>{
       const slot = button("–");
-      slot.addEventListener("click",()=>{cursor = index; syncEntry();});
+      slot.addEventListener("click",()=>{cursor = Math.min(index,tag.length); syncEntry();});
       return slot;
     });
-    const letterKeys = [...alphabet].map(letter=>{
-      const key = button(letter);
-      key.addEventListener("click",()=>setLetter(letter));
+    const characterKeys = [...allowedCharacters].map(character=>{
+      const key = button(character === " " ? "Space" : character);
+      key.dataset.character = character;
+      key.addEventListener("click",()=>setCharacters(character));
       return key;
     });
     pick(".td-score-slots").append(...slots);
-    pick(".td-score-alphabet").append(...letterKeys);
+    pick(".td-score-alphabet").append(...characterKeys.slice(0,alphabet.length));
+    pick(".td-score-symbols").append(characterKeys.at(-1),...characterKeys.slice(alphabet.length,-1));
     ui = {
-      post,dialog,slots,letterKeys,title:pick("#tdScoreTitle"),board:pick(".td-score-board"),
+      post,dialog,slots,characterKeys,title:pick("#tdScoreTitle"),board:pick(".td-score-board"),
       form:pick(".td-score-form"),confirmation:pick(".td-score-confirmation"),
       status:pick(".td-score-status"),retry:pick(".td-score-retry"),list:pick(".td-score-list"),
       backspace:pick(".td-score-backspace"),submit:pick(".td-score-submit"),
@@ -7358,7 +7730,7 @@ const leaderboard = (() => {
     };
     pick(".td-score-close").addEventListener("click",()=>dialog.close());
     ui.retry.addEventListener("click",()=>{void showBoard(); ui.title.focus({preventScroll:true});});
-    ui.backspace.addEventListener("click",eraseLetter);
+    ui.backspace.addEventListener("click",eraseCharacter);
     ui.form.addEventListener("submit",submitName);
     dialog.addEventListener("close",()=>{
       boardRequest?.abort();
@@ -7367,17 +7739,26 @@ const leaderboard = (() => {
     });
     dialog.addEventListener("keydown",event=>{
       if (view !== "entry" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-      const letter = event.key.toUpperCase();
-      if (letter.length === 1 && alphabet.includes(letter)) {
+      const character = event.key;
+      if (character.length === 1 && allowedCharacters.includes(character.toUpperCase())) {
+        if (character === " " && event.target.closest?.("button")) return;
         event.preventDefault();
-        if (!event.repeat) setLetter(letter);
+        if (!event.repeat) setCharacters(character);
       } else if (event.key === "Backspace") {
         event.preventDefault();
-        eraseLetter();
+        eraseCharacter();
       } else if (event.key === "Enter" && event.target === ui.title) {
         event.preventDefault();
         ui.form.requestSubmit();
       }
+    });
+    dialog.addEventListener("compositionend",event=>{
+      if (view === "entry") setCharacters(event.data);
+    });
+    dialog.addEventListener("paste",event=>{
+      if (view !== "entry") return;
+      event.preventDefault();
+      setCharacters(event.clipboardData?.getData("text"));
     });
     open.addEventListener("click",()=>openFrom(open,"board"));
     post.addEventListener("click",()=>openFrom(post,"entry"));
@@ -7515,7 +7896,7 @@ const scoreFormat = new Intl.NumberFormat("en-US");
 const rangeDefaults = {masterVolume:.90,musicVolume:.70,effectsVolume:.84,brightness:1};
 const switchDefaults = {reducedEffects:null,showTelemetry:true,showTouchSplit:false,haptics:false};
 const supportsVibration = typeof navigator.vibrate === "function";
-const launchDuration = 1.72;
+const launchDuration = 3;
 const driftGuideDuration = 1.2;
 
 const views = Object.fromEntries([
@@ -7754,11 +8135,15 @@ function setMode(next) {
   refreshDriftGuide();
 }
 
-function launchHUD(signal) {
+function launchHUD(count) {
+  const signal = count === 0 ? "green" : count === 1 ? "amber" : "red";
+  if (run.signal === signal && views.launch.dataset.count === String(count)) return;
   run.signal=signal;
   views.launch.dataset.signal=signal;
+  views.launch.dataset.count=String(count);
   views.launch.hidden=false;
-  label(views.launchText,signal==="green" ? "START!" : signal==="amber" ? "" : "READY?");
+  label(views.launchText,count ? String(count) : "START!");
+  if (settings.sound) tone(count);
 }
 
 function launchRun(variant) {
@@ -7777,7 +8162,7 @@ function launchRun(variant) {
   driftGuideDismissed=false;
   accumulator = 0;
   setMode("countdown");
-  launchHUD("red");
+  launchHUD(launchDuration);
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   refreshHUD();
   drawWorld(run,settings.car,false,0);
@@ -8016,13 +8401,9 @@ function loop(now) {
   previousFrame = now;
   if (mode === "countdown") {
     launchElapsed+=dt;
-    if (launchElapsed>=launchDuration) {
-      setMode("running");
-      launchHUD("green");
-      if (settings.sound) tone();
-    } else if (launchElapsed>.94 && run.signal!=="amber") {
-      launchHUD("amber");
-    }
+    const count = Math.max(0,Math.ceil(launchDuration-launchElapsed));
+    if (!count) setMode("running");
+    launchHUD(count);
     drawWorld(run,settings.car,false,launchElapsed);
   } else if (mode === "running" || mode === "impact") {
     accumulator += dt;
