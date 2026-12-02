@@ -6,8 +6,9 @@ type Entry = Omit<VerifiedRun, "name"> & { name: string; createdAt: string };
 
 const BODY_LIMIT = 64 * 1024;
 const BOARD_SIZE = 50;
+const ANGLE_POINTS_COLUMN = "angle_points INTEGER NOT NULL DEFAULT 0 CHECK (angle_points >= 0)";
 const SCORE_COLUMNS = `id, name, car, score, distance, scrapes, kisses,
-  near_misses AS nearMisses, drift_seconds AS driftSeconds, wet_drift_seconds AS wetDriftSeconds,
+  near_misses AS nearMisses, angle_points AS anglePoints, drift_seconds AS driftSeconds, wet_drift_seconds AS wetDriftSeconds,
   freight_passes AS freightPasses, patrol_clears AS patrolClears, played_seconds AS playedSeconds,
   reason, created_at AS createdAt`;
 
@@ -21,6 +22,7 @@ const SCORE_SCHEMA = `
     scrapes INTEGER NOT NULL CHECK (scrapes >= 0),
     kisses INTEGER NOT NULL CHECK (kisses >= 0),
     near_misses INTEGER NOT NULL CHECK (near_misses >= 0),
+    ${ANGLE_POINTS_COLUMN},
     drift_seconds REAL NOT NULL CHECK (drift_seconds >= 0),
     wet_drift_seconds REAL NOT NULL CHECK (wet_drift_seconds >= 0),
     freight_passes INTEGER NOT NULL CHECK (freight_passes >= 0),
@@ -74,6 +76,10 @@ export class ThumbDriftScores {
   constructor(state: DurableObjectState) {
     this.db = state.storage.sql;
     this.db.exec(SCORE_SCHEMA);
+    const columns = this.db.exec<{ name: string }>("PRAGMA table_info(thumb_drift_scores)").toArray();
+    if (!columns.some(column => column.name === "angle_points")) {
+      this.db.exec(`ALTER TABLE thumb_drift_scores ADD COLUMN ${ANGLE_POINTS_COLUMN}`);
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -91,11 +97,11 @@ export class ThumbDriftScores {
       if (!run) return json({ error: "This run couldn’t be verified." }, 422);
 
       this.db.exec(`INSERT INTO thumb_drift_scores (
-        id, name, car, score, distance, scrapes, kisses, near_misses, drift_seconds,
+        id, name, car, score, distance, scrapes, kisses, near_misses, angle_points, drift_seconds,
         wet_drift_seconds, freight_passes, patrol_clears, played_seconds, reason
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
       run.id, name, run.car, run.score, run.distance, run.scrapes, run.kisses, run.nearMisses,
-      run.driftSeconds, run.wetDriftSeconds, run.freightPasses, run.patrolClears, run.playedSeconds, run.reason);
+      run.anglePoints, run.driftSeconds, run.wetDriftSeconds, run.freightPasses, run.patrolClears, run.playedSeconds, run.reason);
       const entry = this.db.exec<Entry>(
         `SELECT ${SCORE_COLUMNS} FROM thumb_drift_scores WHERE id = ?`, run.id,
       ).one();
