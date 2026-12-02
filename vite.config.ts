@@ -15,7 +15,12 @@ const localBindingConfig = {
   main: "./worker/index.ts",
   // Authorization and retired routes must run before matching public assets.
   assets: { binding: "ASSETS", run_worker_first: true },
-  ratelimits: [{ name: "REVIEW_RATE_LIMITER", namespace_id: "1001", simple: { limit: 5, period: 60 as const } }],
+  ratelimits: [
+    { name: "REVIEW_RATE_LIMITER", namespace_id: "1001", simple: { limit: 5, period: 60 as const } },
+    { name: "THUMB_DRIFT_SCORE_LIMITER", namespace_id: "1002", simple: { limit: 8, period: 60 as const } },
+  ],
+  durable_objects: { bindings: [{ name: "THUMB_DRIFT_SCORES", class_name: "ThumbDriftScores" }] },
+  migrations: [{ tag: "thumb-drift-scores-v1", new_sqlite_classes: ["ThumbDriftScores"] }],
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [

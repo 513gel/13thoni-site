@@ -1,12 +1,16 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { handleThumbDriftScores } from "./thumb-drift-scores";
+export { ThumbDriftScores } from "./thumb-drift-scores";
 
 interface Env {
   ASSETS: Fetcher;
   REVIEW_PIN?: string;
   REVIEW_ACCESS_TOKEN?: string;
   REVIEW_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  THUMB_DRIFT_SCORES?: DurableObjectNamespace;
+  THUMB_DRIFT_SCORE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   DB: D1Database;
   IMAGES: {
     input(stream: ReadableStream): {
@@ -68,6 +72,10 @@ const worker = {
     if (url.hostname === "www.13thoni.com") {
       url.hostname = "13thoni.com";
       return Response.redirect(url.toString(), 301);
+    }
+
+    if (url.pathname === "/thumb-drift/api/scores") {
+      return handleThumbDriftScores(request, env.THUMB_DRIFT_SCORES, env.THUMB_DRIFT_SCORE_LIMITER);
     }
 
     if (url.pathname === "/api/review-unlock") {
