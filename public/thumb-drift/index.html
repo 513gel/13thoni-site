@@ -228,6 +228,7 @@ h1 span:last-child { color: var(--lime); }
 .distance-line strong { font-size: var(--slot-distance); }
 .game[data-drive="dock"] .score-line { display: none; }
 .game[data-drive="dock"] .run-readout { grid-template-columns: 1fr; }
+.game[data-drive="tutorial"] .run-readout { visibility: hidden; }
 .drive-pause {
   display: grid;
   place-items: center;
@@ -995,69 +996,123 @@ h1 span:last-child { color: var(--lime); }
   .td-score-backspace, .td-score-submit { min-height: 35px; }
 }
 
+.td-lesson {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(var(--slot-bottom) + var(--slot-height) + 12px);
+  translate: -50% 0;
+  width: min(calc(100% - 24px), 438px);
+  color: var(--ink);
+  background: linear-gradient(108deg, #242024f5, #191719df 66%, #241b20f3);
+  border-bottom: 1px solid var(--line);
+}
+
+.td-lesson-progress {
+  display: block;
+  width: 100%;
+  height: 2px;
+  appearance: none;
+  border: 0;
+  background: var(--line);
+  accent-color: var(--lime);
+}
+
+.td-lesson-progress::-webkit-progress-bar { background: var(--line); }
+.td-lesson-progress::-webkit-progress-value { background: var(--lime); }
+.td-lesson-progress::-moz-progress-bar { background: var(--lime); }
+
+.td-lesson-main {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: clamp(6px,1.7vw,12px);
+  min-height: 50px;
+  padding-inline: clamp(9px,2.5vw,14px) 4px;
+}
+
+.td-lesson-glyph {
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  color: var(--lime);
+  font: 900 clamp(24px,6vw,31px)/1 var(--mono);
+  text-shadow: 2px 2px #161317;
+}
+
+.td-lesson-copy {
+  display: grid;
+  gap: 3px;
+  padding-block: 5px;
+}
+
+.td-lesson-copy strong {
+  font: italic 900 clamp(13px,3.6vw,17px)/1 var(--heavy);
+  letter-spacing: -.045em;
+  text-transform: uppercase;
+}
+
+.td-lesson-copy span { color: var(--muted); font: 12px/1.2 var(--ui); }
+.td-lesson-count { color: var(--muted); font: 11px/1 var(--mono); }
+
+#tutorialSkip {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 11px/1 var(--mono);
+  cursor: pointer;
+}
+
+#tutorialSkip:hover { color: var(--lime); }
+
 .td-tutorial {
-  width: min(calc(100% - 24px), 520px);
-  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  width: min(calc(100% - 24px), 470px);
+  max-height: calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
   margin: auto;
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   color: var(--ink);
-  background: linear-gradient(135deg, #162938, #101925 58%);
+  background: linear-gradient(135deg, #292126, #1c181c 64%);
   border: 0;
-  border-top: 3px solid var(--aqua);
-  box-shadow: 0 14px 55px #03070cba;
+  border-top: 3px solid var(--lime);
+  box-shadow: 0 14px 55px #080709b3;
 }
 
-.td-tutorial::backdrop { background: #080c15d9; }
-.td-tutorial-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 13px clamp(15px,4vw,25px) 4px;
-}
+.td-tutorial::backdrop { background: #100b10d9; }
+
+.td-tutorial-header { padding: 19px clamp(15px,4vw,25px) 6px; }
 
 .td-tutorial-header h2 {
   margin: 0;
-  color: var(--aqua);
-  font: italic 900 clamp(23px,6vw,36px)/1 var(--heavy);
+  color: var(--ink);
+  font: italic 900 clamp(23px,6vw,33px)/1 var(--heavy);
   letter-spacing: -.045em;
   text-transform: uppercase;
 }
 
 .td-tutorial-header h2:focus { outline: 0; }
-.td-tutorial-close {
-  flex: 0 0 44px;
-  min-height: 44px;
-  padding: 0;
+
+.td-tutorial-tip {
+  margin: 6px 0 0;
+  padding-inline: clamp(15px,4vw,25px);
   color: var(--muted);
-  background: transparent;
-  border: 0;
-  font: bold 27px/1 var(--ui);
-  cursor: pointer;
+  font: 14px/1.4 var(--ui);
 }
 
-.td-tutorial-close:hover { color: var(--aqua); }
-.td-tutorial-rules { margin: 0; padding: 0 clamp(15px,4vw,25px); }
-.td-tutorial-rules > div { padding: 11px 0; border-bottom: 1px solid var(--line); }
-.td-tutorial-rules dt {
-  margin-bottom: 4px;
-  color: var(--lime);
-  font: bold 12px/1.2 var(--mono);
-  text-transform: uppercase;
-}
-
-.td-tutorial-rules dd { margin: 0; color: var(--ink); font: 14px/1.35 var(--ui); }
-.td-tutorial-rules kbd { color: var(--aqua); font: bold .9em var(--mono); }
 .td-tutorial-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   margin: 0;
-  padding: 12px clamp(15px,4vw,25px) 16px;
+  padding: 12px clamp(15px,4vw,25px) 17px;
 }
 
 .td-tutorial-actions label {
@@ -1075,50 +1130,46 @@ h1 span:last-child { color: var(--lime); }
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--aqua);
+  accent-color: var(--lime);
 }
 
 .td-tutorial-actions button {
   min-height: 44px;
   padding: 0 14px;
-  color: #141922;
+  color: #171216;
   background: var(--lime);
-  border: 1px solid #ffe4af;
+  border: 0;
   font: bold 12px/1 var(--mono);
   white-space: nowrap;
   text-transform: uppercase;
   cursor: pointer;
 }
 
-.td-tutorial-actions button:hover { background: #ffdc9f; }
-@media (max-height: 440px) and (min-width: 480px) and (orientation: landscape) {
-  .td-tutorial-header { padding-top: 7px; }
-  .td-tutorial-rules { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: 14px; }
-  .td-tutorial-rules dd { font-size: 13px; }
-  .td-tutorial-actions { padding-top: 8px; padding-bottom: 10px; }
-}
-
-/* Garage and race overlays share the same graphite, ice and hi-vis palette. */
+/* The cabinet and garage share a warm graphite, paper and brake-red palette. */
 :root {
-  --ink: #f2f5f5;
-  --muted: #aebcc0;
-  --lime: #ccff46;
-  --aqua: #83dcf2;
-  --red: #ff806b;
-  --line: #a8c1c647;
-  --racer-steel: #18262c;
+  --racer-paper: #f7e9de;
+  --racer-brake: #ff625d;
+  --racer-surface: #241f21;
+  --ink: var(--racer-paper);
+  --muted: #c5afaa;
+  --lime: var(--racer-brake);
+  --aqua: var(--racer-paper);
+  --red: #ff7770;
+  --line: #bd928d47;
   --racer-cut: polygon(0 0, 100% 0, 100% 66%, calc(100% - 13px) 100%, 0 100%);
 }
 
+html, body { background: #120e10; }
+
 .game[data-mode="menu"] .grade {
   background:
-    linear-gradient(90deg, #080e11f7 0%, #0a1319df 30%, #12212747 59%, transparent 80%),
-    linear-gradient(180deg, #091318a3, transparent 36%, #090e12a8 100%);
+    linear-gradient(90deg, #0e090bf7 0%, #171013df 30%, #22191a47 59%, transparent 80%),
+    linear-gradient(180deg, #160e10a3, transparent 36%, #130e11a8 100%);
 }
 
 .top {
   border-bottom: 0;
-  background: linear-gradient(90deg, #88aab061, #78959b1c 70%, transparent) bottom / 100% 1px no-repeat;
+  background: linear-gradient(90deg, #bb8a8561, #b68f8b1c 70%, transparent) bottom / 100% 1px no-repeat;
 }
 
 .top::after {
@@ -1130,17 +1181,17 @@ h1 span:last-child { color: var(--lime); }
   background: repeating-linear-gradient(112deg, var(--lime) 0 14px, transparent 15px 20px);
 }
 
-.route { color: #d5e4e6; font-style: italic; }
+.route { color: #ead7cd; font-style: italic; }
 .outline {
   border: 0;
-  border-bottom: 1px solid #71959f77;
-  background: linear-gradient(115deg, #23373e, #101a1f 76%, #101a1f);
+  border-bottom: 1px solid #b48b8377;
+  background: linear-gradient(115deg, #372b2c, #1d1618 76%, #1d1618);
   color: var(--aqua);
 }
 .outline:focus-visible { outline-offset: 2px; }
 
 .menu-body .eyebrow {
-  color: #c9e3e7;
+  color: #efd9ce;
   font-style: italic;
   letter-spacing: .14em;
 }
@@ -1153,45 +1204,45 @@ h1 span:last-child { color: var(--lime); }
 .menu-body h1 {
   line-height: .82;
   letter-spacing: -.085em;
-  filter: drop-shadow(3px 5px 0 #030708);
+  filter: drop-shadow(3px 5px 0 #10090b);
 }
 .menu-body h1 span {
   flex: none;
   width: max-content;
   padding-inline-end: .07em;
-  color: #ebf5f6;
-  background: linear-gradient(#f3fdff 11%, #dbe6eb 49%, #90a9b4 50%, #effbff 91%);
+  color: var(--racer-paper);
+  background: linear-gradient(#fff6ed 11%, #e9d8ce 49%, #a58c85 50%, #f7e6d9 91%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .menu-body h1 span:last-child {
   color: var(--lime);
-  background-image: linear-gradient(#ecffb0 4%, var(--lime) 46%, #92c92f 47%, #cfff57 92%);
+  background-image: linear-gradient(#ffac97 4%, var(--lime) 46%, #c4363e 47%, #ff665c 92%);
 }
-.intro { color: #d0e1e4; }
+.intro { color: #ead8d0; }
 
-.garage-toolbar { box-shadow: 0 1px #8da0a43d; }
-.garage-record { color: #c0d0d5; letter-spacing: .02em; }
+.garage-toolbar { box-shadow: 0 1px #be9f9740; }
+.garage-record { color: #dfc8bf; letter-spacing: .02em; }
 .garage-tabs { gap: 2px; }
 .garage-tabs button {
   border-bottom: 1px solid transparent;
   background: transparent;
-  color: #bacbd0;
+  color: #d8c2ba;
   font-style: italic;
   text-transform: uppercase;
 }
 .garage-tabs button:hover, .garage-tabs button[aria-pressed="true"] {
   color: var(--lime);
   border-bottom-color: var(--lime);
-  background: linear-gradient(180deg, transparent, #ccff4616);
+  background: linear-gradient(180deg, transparent, #ff625d22);
 }
 .garage { column-gap: 6px; row-gap: 3px; }
 .car-option, .car-option[data-locked="true"] {
   justify-content: flex-start;
   border-color: transparent;
-  border-bottom-color: #9db6bb48;
-  background: linear-gradient(95deg, #111d22e3, #10191e55 88%, transparent);
-  color: #e3eeef;
+  border-bottom-color: #c8a29b48;
+  background: linear-gradient(95deg, #241b1ee3, #21191b55 88%, transparent);
+  color: var(--racer-paper);
 }
 .car-option .paint {
   width: 4px;
@@ -1199,33 +1250,33 @@ h1 span:last-child { color: var(--lime); }
   margin-inline: 2px;
 }
 .car-option strong { font-style: italic; }
-.car-option small { color: #b8c9cd; }
-.car-option[data-locked="true"] { color: #acbfc2; }
+.car-option small { color: #d1bbb3; }
+.car-option[data-locked="true"] { color: #c3aaa3; }
 .car-option:hover, .car-option[data-locked="true"]:hover {
   border-color: transparent;
-  border-bottom-color: #a1d2de91;
-  background: linear-gradient(100deg, #24383f, #111a20a3);
-  color: #f6fbfa;
+  border-bottom-color: #eeb1a291;
+  background: linear-gradient(100deg, #4b3032, #271d20a3);
+  color: #fff3e8;
 }
 .car-option[aria-pressed="true"],
 .car-option[data-locked="true"][aria-pressed="true"] {
   border-color: transparent;
   border-bottom-color: var(--lime);
   background:
-    repeating-linear-gradient(115deg, #ffffff00 0 5px, #d6ff6740 6px 7px) right / 18px 100% no-repeat,
-    linear-gradient(100deg, #263923, #172726 73%, #304432);
+    repeating-linear-gradient(115deg, transparent 0 5px, #ff7d744a 6px 7px) right / 18px 100% no-repeat,
+    linear-gradient(100deg, #452327, #2c1b1f 73%, #50262b);
   color: var(--lime);
 }
 .car-option:focus-visible { outline-offset: -2px; }
 
 .car-specs {
   border: 0;
-  background: linear-gradient(90deg, #8aadae1c, #7fa3ab08);
-  box-shadow: inset 0 1px #a6b6bc36, inset 0 -1px #a6b6bc2b;
+  background: linear-gradient(90deg, #bd908b20, #b58e8708);
+  box-shadow: inset 0 1px #c2a49f36, inset 0 -1px #c2a49f2b;
 }
-.car-specs > span + span { border-left-color: #a6b6bc2b; }
-.car-specs small { color: #bfd0d4; }
-.car-specs strong { color: #e5f3f5; font-style: italic; }
+.car-specs > span + span { border-left-color: #c2a49f2b; }
+.car-specs small { color: #d8c1b9; }
+.car-specs strong { color: var(--racer-paper); font-style: italic; }
 
 .primary, .dock-start {
   position: relative;
@@ -1234,7 +1285,7 @@ h1 span:last-child { color: var(--lime); }
   background: transparent;
 }
 .primary {
-  color: #101b0c;
+  color: #240d10;
   font-style: italic;
   letter-spacing: .055em;
 }
@@ -1247,129 +1298,176 @@ h1 span:last-child { color: var(--lime); }
 }
 .primary::before {
   background:
-    repeating-linear-gradient(116deg, #1d360600 0 6px, #2e510b2f 7px 9px) left / 8px 100% no-repeat,
-    linear-gradient(171deg, #ebffa0, var(--lime) 52%, #aee83a);
+    repeating-linear-gradient(116deg, transparent 0 6px, #5717223d 7px 9px) left / 8px 100% no-repeat,
+    linear-gradient(171deg, #ff9a86, var(--lime) 52%, #e65351);
 }
 .dock-start::before {
-  background: linear-gradient(90deg, #83dcf2 0 2px, transparent 2px), linear-gradient(112deg, #2d4650, #112027 82%);
+  background: linear-gradient(90deg, var(--racer-paper) 0 2px, transparent 2px), linear-gradient(112deg, #473738, #241b1f 82%);
 }
 .primary:hover, .dock-start:hover { background: transparent; }
-.primary:hover::before { background: #e6ff8b; }
-.dock-start:hover::before { background: #2d4e59; }
-.dock-start small { color: #d1e8ed; }
+.primary:hover::before { background: #ff9184; }
+.dock-start:hover::before { background: #523c3e; }
+.dock-start small { color: #e5ccbf; }
 
 .garage-shortcuts { column-gap: 13px; }
 .garage-shortcut {
   --action-color: var(--aqua);
   border: 0;
-  border-bottom: 1px solid #859ba36c;
-  background: linear-gradient(103deg, #17252cc7, transparent);
+  border-bottom: 1px solid #ae8c856c;
+  background: linear-gradient(103deg, #2d2226c7, transparent);
 }
-.garage-shortcut--awards { --action-color: #dfefb2; }
+.garage-shortcut--awards { --action-color: #ff9486; }
 .garage-shortcut:hover, .garage-shortcut:focus-visible {
-  background: linear-gradient(103deg, #263f44, transparent);
+  background: linear-gradient(103deg, #4c3134, transparent);
   border-bottom-color: var(--action-color);
 }
-.garage-shortcut small { color: #c8d8db; }
+.garage-shortcut small { color: #dcc4ba; }
 .start-meta button { font-style: italic; }
 
 .garage-workbench {
-  --workbench-line: #b3c4c53c;
-  --workbench-light: #edf3f4;
-  --workbench-note: #b9c9cc;
+  --workbench-line: #d8afa63c;
+  --workbench-light: var(--racer-paper);
+  --workbench-note: #d5bbb3;
 }
 .garage-workbench-nav {
-  background: linear-gradient(94deg, #0d161bdc, #253740e6);
-  border-bottom-color: #8fa5ae64;
+  background: linear-gradient(94deg, #1b1316dc, #3c2b2ee6);
+  border-bottom-color: #b98e8564;
 }
 .garage-panel {
-  border-top: 1px solid #8fa5ae64;
+  border-top: 1px solid #b98e8564;
   border-bottom: 0;
   background:
-    linear-gradient(132deg, #6a879039, transparent 44%),
-    linear-gradient(115deg, #142127f5, #0b1419f5);
+    linear-gradient(132deg, #a5696639, transparent 44%),
+    linear-gradient(115deg, #271e21f5, #171014f5);
 }
 .garage-panel-head h2 { color: var(--aqua); }
 .garage-panel-head select, .garage-filters select {
-  border-bottom-color: #a6bfc985;
-  background: var(--racer-steel);
+  border-bottom-color: #caa69d85;
+  background: var(--racer-surface);
 }
 .garage-part[data-state="equipped"] {
-  background: linear-gradient(90deg, #c9ff4626, transparent 76%);
+  background: linear-gradient(90deg, #ff625d28, transparent 76%);
 }
-.garage-part:hover, .garage-achievement-summary:hover { background: #afeaff11; }
+.garage-part:hover, .garage-achievement-summary:hover { background: #ffd2c511; }
+.garage-panel :is(.garage-achievement-list,.garage-parts) { scrollbar-color: #a78179 #2a2023; }
+.garage-unlock-notice { background: #2d2225f5; }
 
 .td-tutorial, .td-score-dialog, .result-card {
   border: 0;
   border-top: 2px solid var(--overlay-accent, var(--aqua));
   background:
-    repeating-linear-gradient(132deg, #b8dde319 0 2px, transparent 2px 9px) top right / 63px 15px no-repeat,
-    linear-gradient(148deg, #293e46 0, #131f25 30%, #10191e 100%);
-  box-shadow: 0 20px 65px #02090ed9;
+    repeating-linear-gradient(132deg, #eab1a619 0 2px, transparent 2px 9px) top right / 63px 15px no-repeat,
+    linear-gradient(148deg, #473234 0, #281e22 30%, #1d161a 100%);
+  box-shadow: 0 20px 65px #0d070bd9;
 }
 .td-tutorial::backdrop, .td-score-dialog::backdrop {
-  background: #080f13ba;
+  background: #10090dbd;
 }
 .td-tutorial-header h2, .td-score-header h2 {
   color: var(--overlay-accent, var(--aqua));
-  text-shadow: 1px 3px #060c0e;
+  text-shadow: 1px 3px #150a0f;
 }
-.td-tutorial-close, .td-score-close { color: #d4e6e7; }
-.td-tutorial-rules dt { color: var(--aqua); font-style: italic; }
+.td-score-close { color: #eed8cd; }
 .td-tutorial-actions button, .td-score-submit {
-  border-color: #e3ff99;
+  border-color: #ffae9d;
   background: var(--lime);
-  color: #111b0f;
+  color: #240d10;
   font-style: italic;
 }
-.td-tutorial-actions button:hover, .td-score-submit:not(:disabled):hover { background: #e6ff8b; }
+.td-tutorial-actions button:hover, .td-score-submit:not(:disabled):hover { background: #ff9988; }
 
-.td-score-dialog { --overlay-accent: var(--lime); --score-mint: var(--aqua); --score-gold: var(--lime); }
+.td-score-dialog {
+  --overlay-accent: var(--lime);
+  --score-mint: var(--aqua);
+  --score-gold: var(--lime);
+  scrollbar-color: #a78179 #2a2023;
+}
 .td-score-header {
-  border-bottom-color: #a8c5cb50;
-  background: linear-gradient(103deg, #223239, #18272c);
+  border-bottom-color: #d5a49a50;
+  background: linear-gradient(103deg, #452d32, #281d22);
 }
-.td-score-entry { border-bottom-color: #a8c5cb51; }
+.td-score-close:hover { background: #ff938326; }
+.td-score-entry { border-bottom-color: #d5a49a51; }
 .td-score-entry:hover, .td-score-entry[open] {
-  background: linear-gradient(98deg, #84a6b125, transparent);
+  background: linear-gradient(98deg, #ce929025, transparent);
 }
-.td-score-name-line { font-style: italic; }
+.td-score-name-line { color: var(--racer-paper); font-style: italic; }
 .td-score-total-line strong { color: var(--lime); }
-.td-score-slots button, .td-score-alphabet button { border-color: #8bb5c372; }
-.td-score-alphabet button { background: linear-gradient(150deg, #2b4047, #17232a); }
-.td-score-alphabet button:hover, .td-score-alphabet button:active { background: var(--aqua); }
+.td-score-stats dt { color: var(--muted); }
+.td-score-stats dd { color: var(--ink); }
+.td-score-slots button, .td-score-alphabet button, .td-score-symbols button { border-color: #d1a09772; }
+.td-score-slots button { background: #1b141780; }
+.td-score-slots button[data-current="true"] { border-bottom-color: var(--racer-brake); background: #ff625d22; }
+.td-score-alphabet button { background: linear-gradient(150deg, #493539, #2b2226); }
+.td-score-symbols button { background: #33252a; }
+:is(.td-score-alphabet,.td-score-symbols) button:is(:hover,:active):not(:disabled) { background: var(--aqua); }
+.td-score-backspace, .td-score-retry { border-color: #e5b4a766; }
 
-#paused { background: radial-gradient(ellipse at 46% 45%, #172329d6 8%, #080f14f0 68%, #080f148f); }
-.pause-head { border-bottom: 1px solid #8db0b956; }
-.pause-head h2 { color: var(--aqua); text-shadow: 2px 3px #071015; }
+#paused { background: radial-gradient(ellipse at 46% 45%, #2b2025d6 8%, #130c10f0 68%, #130c108f); }
+.pause-head { border-bottom: 1px solid #c0918656; }
+.pause-head h2 { color: var(--aqua); text-shadow: 2px 3px #190e13; }
 .pause-head .primary { border-radius: 0; }
 .settings legend { color: var(--lime); font: bold italic 13px var(--mono); text-transform: uppercase; }
 .select-setting select, .settings-sound {
   border: 0;
-  border-bottom: 1px solid #7a9aa3a0;
+  border-bottom: 1px solid #b98e84a0;
   border-radius: 0;
-  background: var(--racer-steel);
+  background: var(--racer-surface);
 }
-.range-setting output { color: #c0dddf; }
-.pause-foot .secondary { color: #d4e8ed; }
+.range-setting output { color: #e6c6ba; }
+.pause-foot .secondary { color: #eed7cc; }
 
-#wrecked { background: linear-gradient(145deg, #260c0cac, #090e13b8 57%); }
+#wrecked { background: linear-gradient(145deg, #42151aac, #120d11b8 57%); }
 #wrecked .result-card { --overlay-accent: var(--red); }
 #wrecked h2 { color: #ffe8e1; text-shadow: 2px 3px #1b0a0b; }
 .final-score { color: var(--lime); font-style: italic; }
-.results div { border-top-color: #9db5bf42; }
+.results div { border-top-color: #c89e9342; }
+.results dt { color: #dabfb5; }
 .results dd { font-variant-numeric: tabular-nums; }
 
 #launchText {
-  text-shadow: 2px 4px #071010, 4px 7px #07101091, 0 1px 23px #061219;
+  text-shadow: 2px 4px #160a0e, 4px 7px #160a0e91, 0 1px 23px #1d0a10;
   font-variant-numeric: tabular-nums;
 }
-.launch[data-signal="red"] { color: #ff9d87; }
-.launch[data-signal="amber"] { color: #ffd783; }
-.launch[data-signal="green"] { color: var(--lime); }
+.launch[data-signal="red"] { color: #ff8274; }
+.launch[data-signal="amber"] { color: var(--racer-paper); }
+.launch[data-signal="green"] { color: #fff2e7; }
 .launch:is([data-count="3"],[data-count="2"],[data-count="1"]) #launchText {
   font-size: clamp(61px, 15vw, 145px);
 }
+
+.game[data-mode="running"] .grade {
+  background: linear-gradient(0deg, #17101480, transparent 27%),
+    radial-gradient(ellipse at 52% 45%, transparent 47%, #210f172d 100%);
+}
+.slot-counter {
+  --dial-lit: #f7e9de;
+  --dial-unlit: #533337;
+}
+.slot-counter::before { background: var(--racer-brake); }
+.slot-counter::after {
+  background:
+    linear-gradient(#523e41,#523e41) center var(--slot-vent-top) / calc(100% - 14px) var(--slot-vent-height) no-repeat,
+    #271f23;
+}
+.speed { background: #181115; border-color: #736061; }
+.speed-unit, .run-readout span { color: #d5bbb3; }
+.run-readout strong { color: var(--ink); }
+.score-line strong { color: #ff8f81; }
+.drive-pause { color: #240d10; background: var(--racer-brake); border-color: #a85454; }
+.drive-pause:hover { background: #ff9988; }
+.drift-guide { color: var(--racer-paper); text-shadow: 1px 2px #1b0e13, 0 0 7px #1b0e13; }
+.drift-guide-side i { border-color: var(--racer-brake); filter: drop-shadow(1px 1px 2px #1b0e13); }
+.drift-guide-angle { color: #ff9c8e; }
+.hit[data-impact="kiss"], .hit[data-impact="near"] { color: var(--racer-paper); }
+.hit[data-impact="angle"] { color: #ff9c8e; }
+.patrol-alert {
+  background: #2b2025ee;
+  border-left-color: #c1a198;
+  color: var(--racer-paper);
+}
+.patrol-alert[data-rule="warning"] { background: #3c1b25f0; border-left-color: var(--racer-brake); }
+.patrol-alert[data-rule="bend"] { border-left-color: #e4c9b5; color: var(--racer-paper); }
 
 @media (min-width: 900px) {
   .garage-toolbar, .garage, .car-specs, .start-actions, .garage-shortcuts, .start-meta {
@@ -1381,7 +1479,7 @@ h1 span:last-child { color: var(--lime); }
 
 @media (max-width: 680px) and (orientation: portrait) {
   .game[data-mode="menu"] .grade {
-    background: linear-gradient(180deg, #091216ce, #0710141a 24%, #09131602 39%, #081115aa 62%, #080f13f5 85%);
+    background: linear-gradient(180deg, #160d12ce, #120a101a 24%, #180e1302 39%, #140b11aa 62%, #130b10f5 85%);
   }
 }
 
@@ -1393,8 +1491,6 @@ h1 span:last-child { color: var(--lime); }
 
 @media (max-height: 670px) and (orientation: portrait) {
   .td-tutorial-header { padding-top: 7px; }
-  .td-tutorial-rules > div { padding-block: 7px; }
-  .td-tutorial-rules dd { font-size: 13px; }
   .td-tutorial-actions { padding-block: 9px; }
 }
 
@@ -6192,15 +6288,17 @@ function updateDockCars(run) {
   }
 }
 
-function newDockRun(carIndex) {
+function newDockRun(carIndex, {training = false} = {}) {
+  const spawn = training ? {x:0,z:-28,heading:0} : DOCK_SPAWN;
   const run = {
-    dock:true, handling:carHandling[carIndex] || carHandling[0],
-    x:DOCK_SPAWN.x,z:DOCK_SPAWN.z,heading:DOCK_SPAWN.heading,travelHeading:DOCK_SPAWN.heading,
-    yaw:0,steer:0,slide:0,slip:0,deepDrift:0,sideSpeed:0,turretYaw:0,speed:0,time:0,distance:0,
+    dock:true,training,handling:carHandling[carIndex] || carHandling[0],
+    x:spawn.x,z:spawn.z,heading:spawn.heading,travelHeading:spawn.heading,
+    yaw:0,steer:0,slide:0,slip:0,deepDrift:0,sideSpeed:0,turretYaw:0,speed:training ? 14 : 0,time:0,distance:0,
     contact:"",contactSide:0,notice:"",noticeUntil:0,impact:0,wet:false,signal:"off",wreck:null,
-    anglePoints:0,angleScoring:false,dockCars:dockRoutes.map(({carIndex})=>({carIndex,x:0,z:0,heading:0,slip:0}))
+    anglePoints:0,angleScoring:false,
+    dockCars:training ? [] : dockRoutes.map(({carIndex})=>({carIndex,x:0,z:0,heading:0,slip:0}))
   };
-  updateDockCars(run);
+  if (!training) updateDockCars(run);
   return run;
 }
 
@@ -6229,8 +6327,9 @@ function stepDockRun(run,input,dt) {
   const steerTime = (changingSide ? .15 : direction ? .23 : .20)*handling.response*(1+1.45*settling);
   run.steer = approach(run.steer,direction,dt,steerTime);
   run.slide = Math.abs(run.steer);
-  const cruise = 32+handling.speed*.40;
-  const speedTarget = cruise-run.slide*(5+3*run.deepDrift);
+  const cruise = run.training ? 19 : 32+handling.speed*.40;
+  const slidePenalty = run.training ? 3+2.4*run.deepDrift : 5+3*run.deepDrift;
+  const speedTarget = cruise-run.slide*slidePenalty;
   run.speed = approach(run.speed,speedTarget,dt,.93*handling.weight);
 
   // The tires move along the wider arc while the body rotates inward.
@@ -6249,7 +6348,7 @@ function stepDockRun(run,input,dt) {
   let z = dockAxis(run.z,x,dz,"z0","z1","x0","x1");
   const bumpedWall = Math.abs(run.x+dx-x)+Math.abs(run.z+dz-z)>.00001;
   run.time += dt;
-  updateDockCars(run);
+  if (!run.training) updateDockCars(run);
   const bumpedCar = run.dockCars.some(car=>{
     const gap = (x-car.x)**2+(z-car.z)**2;
     return gap<DOCK_NPC_RADIUS**2 && gap<(run.x-car.x)**2+(run.z-car.z)**2;
@@ -7031,6 +7130,9 @@ function tone(count = 0) {
 function createSpeedometer(canvas) {
   const meter = canvas.getContext("2d");
   if (!meter) return () => {};
+  const styles = getComputedStyle(canvas);
+  const lit = styles.getPropertyValue("--dial-lit").trim() || "#f0ce83";
+  const unlit = styles.getPropertyValue("--dial-unlit").trim() || "#343648";
 
   const segments = [
     [[3,0],[20,0],[24,3],[20,6],[4,6],[0,3]],
@@ -7061,7 +7163,7 @@ function createSpeedometer(canvas) {
     digitPaths.forEach((paths, column) => {
       const active = digitSegments[display[column]] ?? "";
       paths.forEach((path, segment) => {
-        meter.fillStyle = active.includes(String(segment)) ? "#f0ce83" : "#343648";
+        meter.fillStyle = active.includes(String(segment)) ? lit : unlit;
         meter.fill(path);
       });
     });
@@ -7780,13 +7882,50 @@ function prepareLeaderboardEntry(replay) {
 
 const tutorial = (() => {
   const seenKey = "thumb-drift-how-to-play-seen";
+  const steps = [
+    {
+      id:"left", glyph:"←", title:"Drift left",
+      touch:"Hold the left half", keyboard:"Hold A or ←", duration:.16,
+      ready:(run,input)=>input === -1 && run.steer < -.55
+    },
+    {
+      id:"right", glyph:"→", title:"Switch sides",
+      touch:"Move to the right half", keyboard:"Switch to D or →", duration:.16,
+      ready:(run,input)=>input === 1 && run.steer > .55
+    },
+    {
+      id:"deep", glyph:"↑", title:"Go deeper",
+      touch:"Slide up while holding right", keyboard:"Hold Shift while steering right", duration:.12,
+      ready:(run,input)=>input === 2 && run.deepDrift >= .5 && run.yaw >= .34
+    },
+    {
+      id:"ease", glyph:"↓", title:"Ease back",
+      touch:"Slide down while holding right", keyboard:"Release Shift and keep steering right", duration:.12,
+      ready:(run,input)=>input === 1 && run.steer > .55 && run.deepDrift < .32 && run.yaw < .44
+    },
+    {
+      id:"release", glyph:"○", title:"Straighten out",
+      touch:"Lift your thumb", keyboard:"Release steering", duration:.15,
+      ready:(run,input)=>input === 0 && Math.abs(run.steer) < .16 && Math.abs(run.yaw) < .12
+    }
+  ];
+  let callbacks;
+  let coach;
+  let glyph;
+  let title;
+  let instruction;
+  let progress;
+  let stepCount;
   let dialog;
   let heading;
+  let tip;
   let checkbox;
-  let startRun;
   let opener;
+  let active = false;
   let pendingStart = false;
   let seen = false;
+  let index = 0;
+  let elapsed = 0;
 
   function hasSeen() {
     if (seen) return true;
@@ -7794,92 +7933,174 @@ const tutorial = (() => {
     catch { return false; }
   }
 
-  function show(start, source) {
-    if (dialog.open) return;
-    pendingStart = start;
+  function markSeen() {
+    seen = true;
+    try { sessionStorage.setItem(seenKey,"yes"); }
+    catch {} // Keep the lesson dismissed in this tab if storage is blocked.
+  }
+
+  function renderStep() {
+    const lesson = steps[index];
+    if (!lesson || !coach) return;
+    coach.dataset.step = lesson.id;
+    glyph.textContent = lesson.glyph;
+    title.textContent = lesson.title;
+    instruction.textContent = touchPrimary.matches ? lesson.touch : lesson.keyboard;
+    progress.value = index;
+    stepCount.textContent = `${index+1}/${steps.length}`;
+  }
+
+  function setPlaying(playing) {
+    if (coach) coach.hidden = !playing || !active;
+  }
+
+  function resetPractice() {
+    index = 0;
+    elapsed = 0;
+    renderStep();
+    if (callbacks.begin() !== false) return true;
+    cancel();
+    return false;
+  }
+
+  function start(autoStart, source) {
+    if (active || dialog.open) return true;
+    active = true;
+    pendingStart = autoStart;
     opener = source;
+    return resetPractice();
+  }
+
+  function showResults(skipped) {
+    if (!active) return;
+    active = false;
+    setPlaying(false);
+    markSeen();
+    callbacks.pauseForResults();
+    heading.textContent = skipped ? "Lesson skipped" : "Drift basics complete";
+    tip.textContent = skipped ? "" : "In ranked runs, clean deep drifts through bends earn bonus points.";
+    tip.hidden = skipped;
     checkbox.checked = settings.skipTutorial;
     dialog.showModal();
-    dialog.scrollTop = 0;
-    heading.focus({ preventScroll: true });
+    heading.focus({preventScroll:true});
   }
 
-  function complete(event) {
-    event.preventDefault();
-    const shouldStart = pendingStart;
+  function cancel() {
+    active = false;
     pendingStart = false;
-    settings.skipTutorial = checkbox.checked;
-    saveSettings();
-    seen = true;
-    try { sessionStorage.setItem(seenKey, "yes"); }
-    catch {} // Keep the guide dismissed in this document if storage is blocked.
-    dialog.close();
-    if (shouldStart) startRun();
+    opener = null;
+    setPlaying(false);
+    if (dialog?.open) dialog.close();
   }
 
-  function init(onStart) {
-    if (dialog) return;
+  function exit(continueRun) {
+    const autoStart = continueRun && pendingStart;
+    const source = opener;
+    cancel();
+    callbacks.continueFromTutorial(autoStart);
+    if (!autoStart && source?.getClientRects().length) source.focus({preventScroll:true});
+  }
+
+  function step(run,input,dt) {
+    if (!active) return;
+    const lesson = steps[index];
+    elapsed = lesson.ready(run,input) ? elapsed+dt : 0;
+    if (elapsed < lesson.duration) return;
+    if (++index === steps.length) showResults(false);
+    else {
+      elapsed = 0;
+      renderStep();
+    }
+  }
+
+  function init(handlers) {
+    if (coach) return;
+    callbacks = handlers;
     const open = document.getElementById("tutorialOpen");
-    startRun = onStart;
+    coach = document.createElement("section");
+    coach.id = "tutorialCoach";
+    coach.className = "td-lesson";
+    coach.hidden = true;
+    coach.setAttribute("aria-label","Driving lesson");
+    coach.innerHTML = `
+      <progress class="td-lesson-progress" aria-label="Lesson progress"></progress>
+      <div class="td-lesson-main">
+        <span class="td-lesson-glyph" aria-hidden="true"></span>
+        <div class="td-lesson-copy" role="status">
+          <strong></strong>
+          <span></span>
+        </div>
+        <span class="td-lesson-count" aria-hidden="true"></span>
+        <button id="tutorialSkip" type="button" aria-label="Skip driving lesson">Skip</button>
+      </div>`;
+    glyph = coach.querySelector(".td-lesson-glyph");
+    title = coach.querySelector(".td-lesson-copy strong");
+    instruction = coach.querySelector(".td-lesson-copy span");
+    progress = coach.querySelector("progress");
+    progress.max = steps.length;
+    stepCount = coach.querySelector(".td-lesson-count");
+    coach.querySelector("button").addEventListener("click",()=>showResults(true));
+    document.getElementById("hud").append(coach);
+    touchPrimary.addEventListener("change",renderStep);
+
     dialog = document.createElement("dialog");
     dialog.className = "td-tutorial";
-    dialog.setAttribute("aria-labelledby", "tutorialTitle");
+    dialog.setAttribute("aria-labelledby","tutorialTitle");
     dialog.innerHTML = `
       <header class="td-tutorial-header">
-        <h2 id="tutorialTitle" tabindex="-1">How to play</h2>
-        <button class="td-tutorial-close" type="button" aria-label="Close How to Play">×</button>
+        <h2 id="tutorialTitle" tabindex="-1"></h2>
       </header>
-      <dl class="td-tutorial-rules">
-        <div>
-          <dt>Steer and drift</dt>
-          <dd>The car accelerates on its own. Hold the left or right half to drift that way. Use <kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> on keyboard. Release to straighten.</dd>
-        </div>
-        <div>
-          <dt>Deep drift</dt>
-          <dd>Slide up while holding a side, or hold <kbd>Shift</kbd> while steering. Slide down to ease back to a regular drift. Clean deep drifts earn bonus points in bends and take longer to straighten.</dd>
-        </div>
-        <div>
-          <dt>Keep the run alive</dt>
-          <dd>Distance adds to your score. Light wall kisses can earn points and hard hits end the run. Give yourself extra room on wet roads.</dd>
-        </div>
-        <div>
-          <dt>Practice in the yard</dt>
-          <dd>Choose Free Drift to practice around the containers and other drivers with scoring turned off.</dd>
-        </div>
-      </dl>
+      <p class="td-tutorial-tip"></p>
       <form class="td-tutorial-actions">
         <label><input type="checkbox" name="skipTutorial"> Don’t show automatically again</label>
         <button type="submit">Continue <span aria-hidden="true">↗</span></button>
       </form>`;
     heading = dialog.querySelector("h2");
+    tip = dialog.querySelector(".td-tutorial-tip");
     checkbox = dialog.querySelector("input");
-    dialog.querySelector("form").addEventListener("submit", complete);
-    dialog.querySelector(".td-tutorial-close").addEventListener("click", () => dialog.close());
-    dialog.addEventListener("close", () => {
-      if (dialog.open) return;
-      pendingStart = false;
-      if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
+    dialog.querySelector("form").addEventListener("submit", event=>{
+      event.preventDefault();
+      settings.skipTutorial = checkbox.checked;
+      saveSettings();
+      exit(true);
     });
-    open.addEventListener("click", () => show(false, open));
+    dialog.addEventListener("cancel", event=>{
+      event.preventDefault();
+      exit(false);
+    });
+    open.addEventListener("click",()=>start(false,open));
     document.body.append(dialog);
   }
 
-  function maybeShow(source) {
-    if (dialog.open) return true;
-    if (settings.skipTutorial || hasSeen()) return false;
-    show(true, source);
-    return true;
-  }
-
-  return { init, maybeShow };
+  return {
+    init, step, setPlaying, cancel,
+    restart:()=>active && resetPractice(),
+    maybeShow:source=>active || dialog.open || (!settings.skipTutorial && !hasSeen() && start(true,source))
+  };
 })();
 
-function initTutorial(onStart) {
-  tutorial.init(onStart);
+function initTutorial(handlers) {
+  tutorial.init(handlers);
 }
 
 function maybeShowTutorial(source) {
   return tutorial.maybeShow(source);
+}
+
+function stepTutorial(run,input,dt) {
+  tutorial.step(run,input,dt);
+}
+
+function setTutorialPlaying(playing) {
+  tutorial.setPlaying(playing);
+}
+
+function restartTutorial() {
+  return tutorial.restart();
+}
+
+function cancelTutorial() {
+  tutorial.cancel();
 }
 
 
@@ -8123,7 +8344,7 @@ function refreshDriftGuide() {
 function setMode(next) {
   mode = next;
   game.dataset.mode = next;
-  game.dataset.drive = run.dock ? "dock" : "street";
+  game.dataset.drive = run.training ? "tutorial" : run.dock ? "dock" : "street";
   menu.hidden = next !== "menu";
   garageHeader.hidden = next !== "menu";
   hud.hidden = !["running","countdown","paused","impact"].includes(next);
@@ -8133,6 +8354,7 @@ function setMode(next) {
   views.pause.hidden = next !== "running" && next !== "countdown";
   views.launch.hidden = next !== "countdown" && next !== "running";
   refreshDriftGuide();
+  setTutorialPlaying(Boolean(run.training && next === "running"));
 }
 
 function launchHUD(count) {
@@ -8173,7 +8395,45 @@ function startRun() {
 }
 
 function restartRun() {
+  if (run.training) {
+    restartTutorial();
+    return;
+  }
   launchRun(run.dock ? "dock" : "street");
+}
+
+function beginTutorialDrive() {
+  if (!graphics || gl.isContextLost()) return false;
+  clearInput();
+  if (settings.sound) activateAudio();
+  run = newDockRun(settings.car,{training:true});
+  rankedCapture = null;
+  raceProgress = null;
+  prepareLeaderboardEntry(null);
+  driftGuideDismissed = true;
+  lastHaptic = "";
+  accumulator = 0;
+  setMode("running");
+  views.launch.hidden = true;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  refreshHUD();
+  drawWorld(run,settings.car,false,0);
+  return true;
+}
+
+function pauseTutorialForResults() {
+  clearInput();
+  setMode("tutorial-complete");
+}
+
+function continueFromTutorial(autoStart) {
+  if (autoStart) {
+    setMode("menu");
+    launchRun(pendingLaunch);
+  } else {
+    goToMenu();
+    id("tutorialOpen").focus({preventScroll:true});
+  }
 }
 
 function pauseRun() {
@@ -8182,7 +8442,7 @@ function pauseRun() {
   resumeMode=mode;
   setMode("paused");
   label(id("radioTrack"),radioTitle());
-  label(id("restart"),run.dock ? "Restart free drift" : "Restart run");
+  label(id("restart"),run.training ? "Restart lesson" : run.dock ? "Restart free drift" : "Restart run");
   paused.scrollTop = 0;
   id("resume").focus({ preventScroll: true });
 }
@@ -8196,6 +8456,7 @@ function resumeRun() {
 
 function goToMenu() {
   clearInput();
+  if (run.training) cancelTutorial();
   syncRaceProgress(raceProgress,true);
   raceProgress = null;
   rankedCapture = null;
@@ -8417,8 +8678,10 @@ function loop(now) {
     accumulator += dt;
     while (accumulator >= FIXED_STEP && (!run.wreck || run.wreck.age < .82)) {
       const input = steeringInput();
-      if (run.dock) stepDockRun(run,input,FIXED_STEP);
-      else {
+      if (run.dock) {
+        stepDockRun(run,input,FIXED_STEP);
+        if (run.training) stepTutorial(run,input,FIXED_STEP);
+      } else {
         const wasDriving = !run.wreck;
         if (wasDriving && raceProgress?.source !== run) {
           raceProgress = beginRaceProgress(run);
@@ -8429,6 +8692,7 @@ function loop(now) {
         if (wasDriving) recordRaceStep(raceProgress,run,FIXED_STEP);
       }
       accumulator -= FIXED_STEP;
+      if (mode === "tutorial-complete") break;
     }
     syncRaceProgress(raceProgress);
     if (run.wreck && mode === "running") {
@@ -8463,7 +8727,7 @@ refreshSettingsPanel();
 if (settleAchievements(false)) saveSettings();
 initGarageExperience();
 initLeaderboard();
-initTutorial(() => launchRun(pendingLaunch));
+initTutorial({begin:beginTutorialDrive,pauseForResults:pauseTutorialForResults,continueFromTutorial});
 resize();
 if (initWorld()) {
   drawWorld(run, settings.car, true, 0);
