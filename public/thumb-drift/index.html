@@ -61,9 +61,15 @@ h1 { font-size: clamp(70px, 9.45vw, 146px); margin: 22px 0 23px -.075em; transfo
 h1 span { display: block; }
 h1 span:last-child { color: var(--lime); }
 .intro { margin: 0 0 21px; font-size: clamp(14px, 1.38vw, 19px); line-height: 1.42; color: #e0e5e4; }
+.garage-record { margin: 0 0 6px; color: #d2dce0; font: 10px var(--mono); }
 .garage { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: min(100%, 356px); gap: 7px; margin: 0 0 11px; }
-.car-option { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 37px; padding: 4px 7px; border: 1px solid var(--line); color: #cbd4d5; background: #0e1822cc; cursor: pointer; font: bold 10px var(--mono); letter-spacing: .04em; white-space: nowrap; }
-.car-option:hover, .car-option[aria-pressed="true"] { border-color: #e3f1bc9c; color: var(--ink); background: #233026ed; }
+.car-option { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 37px; padding: 4px; border: 1px solid var(--line); color: #cbd4d5; background: #0e1822cc; cursor: pointer; font: bold 10px var(--mono); letter-spacing: .02em; white-space: nowrap; }
+.car-option > span { display: grid; gap: 2px; text-align: left; }
+.car-option small { color: #e2bb83; font: 9px var(--mono); }
+.car-option:enabled:hover, .car-option[aria-pressed="true"] { border-color: #e3f1bc9c; color: var(--ink); background: #233026ed; }
+.car-option:disabled { color: #acb9c1; border-color: #91a4b233; cursor: default; }
+.car-option:disabled .paint { opacity: .35; }
+.car-option .paint { flex: none; }
 .paint { display: inline-block; width: 12px; height: 10px; transform: skewX(-23deg); }
 .amber { background: #ffb64c; }
 .ice { background: #65c7ed; }
@@ -236,6 +242,7 @@ h1 span:last-child { color: var(--lime); }
 .results div { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); }
 .results dt { color: #b9c5c9; }
 .results dd { margin: 0; }
+.wreck-car-unlock { margin: 0 0 10px; color: var(--lime); font: bold 12px/1.4 var(--mono); }
 .secondary { width: 100%; min-height: 40px; margin-top: 5px; background: transparent; border: 0; color: #d0dada; font: 12px var(--mono); cursor: pointer; }
 .secondary:hover { color: var(--lime); }
 .no-script { z-index: 6; position: absolute; top: 14px; left: 14px; }
@@ -307,6 +314,7 @@ h1 span:last-child { color: var(--lime); }
   .menu { padding-top: 50px; padding-bottom: 9px; }
   .menu-body h1 { font-size: clamp(40px, 14vh, 65px); margin-block: 9px 8px; }
   .intro { font-size: 12px; margin-bottom: 7px; }
+  .garage-record { margin-bottom: 3px; }
   .garage { width: min(100%,424px); grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin-bottom: 6px; }
   .car-option { min-height: 31px; gap: 4px; padding-inline: 3px; font-size: 9px; }
   .car-option .paint { width: 8px; height: 8px; }
@@ -348,6 +356,7 @@ h1 span:last-child { color: var(--lime); }
   .final-score { font-size: 28px; }
   .results { margin-block: 7px; }
   .results div { padding-block: 3px; font-size: 11px; }
+  .wreck-car-unlock { margin-bottom: 5px; }
   .secondary { min-height: 28px; }
 }
 
@@ -358,12 +367,24 @@ h1 span:last-child { color: var(--lime); }
   .car-option { min-height: 34px; }
 }
 
+@media (max-height: 600px) and (orientation: portrait) {
+  .menu { padding-top: 66px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .menu-body > .eyebrow { display: none; }
+  .start-meta { margin-top: 8px; }
+}
+
+@media (max-width: 390px) {
+  .car-option { gap: 4px; font-size: 9px; }
+  .car-option .paint { width: 8px; height: 8px; }
+}
+
 
 .garage-shortcuts {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   width: min(100%, 356px);
-  margin: 0 0 8px;
+  margin: 7px 0 0;
 }
 .garage-shortcut, .garage-back, .garage-workbench-modes button, .garage-slot-tab {
   display: inline-flex;
@@ -380,19 +401,35 @@ h1 span:last-child { color: var(--lime); }
   white-space: nowrap;
 }
 .garage-shortcut {
-  flex: 1;
+  --action-color: #78ded9;
   justify-content: flex-start;
-  padding-inline: 8px;
-  border-block: 1px solid #ecd89c42;
-  background: #0f141fb5;
+  min-width: 0;
+  min-height: 54px;
+  padding-inline: 10px;
+  border-left: 3px solid var(--action-color);
+  background: linear-gradient(108deg, #233742, #111b27 78%);
 }
-.garage-shortcut:hover, .garage-back:hover, .garage-workbench-modes button:hover, .garage-slot-tab:hover { color: var(--lime); }
-.garage-count {
-  margin-inline-start: auto;
-  color: var(--lime);
-  font: 700 11px/1 var(--mono);
-  font-variant-numeric: tabular-nums;
+.garage-shortcut--awards {
+  --action-color: #ffc477;
+  background: linear-gradient(108deg, #463122, #201b23 78%);
 }
+.garage-shortcut:hover, .garage-shortcut:focus-visible { color: #fff; background: #3a4248; }
+.garage-shortcut-icon {
+  flex: 0 0 18px;
+  height: 18px;
+  background: var(--action-color);
+}
+.garage-shortcut--tune .garage-shortcut-icon {
+  clip-path: polygon(64% 0, 100% 0, 100% 34%, 75% 58%, 58% 54%, 17% 97%, 3% 83%, 45% 40%, 41% 24%, 52% 11%, 63% 25%, 78% 11%);
+}
+.garage-shortcut--awards .garage-shortcut-icon {
+  clip-path: polygon(0 15%, 20% 15%, 20% 0, 80% 0, 80% 15%, 100% 15%, 100% 36%, 84% 55%, 61% 57%, 61% 76%, 78% 76%, 78% 95%, 22% 95%, 22% 76%, 39% 76%, 39% 57%, 16% 55%, 0 36%, 0 15%, 11% 25%, 11% 33%, 24% 45%, 31% 45%, 24% 25%, 11% 25%, 0 15%, 100% 15%, 89% 25%, 76% 25%, 69% 45%, 76% 45%, 89% 33%, 89% 25%, 100% 15%);
+}
+.garage-shortcut-copy { display: grid; gap: 4px; text-align: left; }
+.garage-shortcut strong { color: var(--action-color); font: 900 italic 14px/.95 var(--heavy); text-transform: uppercase; }
+.garage-shortcut small { color: #e4decc; font: 10px/1 var(--mono); }
+.garage-count { font-variant-numeric: tabular-nums; }
+.garage-back:hover, .garage-workbench-modes button:hover, .garage-slot-tab:hover { color: var(--lime); }
 
 .garage-workbench {
   --workbench-line: #edd8ab3f;
@@ -645,7 +682,7 @@ h1 span:last-child { color: var(--lime); }
   .garage-panel-head { padding-block: 3px; }
   .garage-panel-head h2 { font-size: clamp(22px, 5.5vh, 27px); }
   .garage-run { margin-top: 4px; }
-  .garage-shortcuts { margin-bottom: 4px; }
+  .garage-shortcut { min-height: 44px; }
 }
 
 @media (max-height: 440px) and (min-width: 540px) and (orientation: landscape) {
@@ -654,14 +691,20 @@ h1 span:last-child { color: var(--lime); }
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 8px;
   }
-  #menu .menu-body > :not(.car-specs, .garage-shortcuts) { grid-column: 1 / -1; }
-  #menu .menu-body .car-specs, #menu .menu-body .garage-shortcuts { align-self: start; width: 100%; }
-  .garage-shortcuts { gap: 4px; }
-  .garage-shortcut { padding-inline: 6px; font-size: 12px; }
+  #menu .menu-body > :not(.car-specs, #start) { grid-column: 1 / -1; }
+  #menu .menu-body .car-specs, #menu #start { width: 100%; align-self: start; }
+  .garage-shortcuts { gap: 5px; margin-top: 2px; }
 }
 
 @media (max-height: 640px) and (orientation: portrait) {
-  .garage-shortcuts { margin-bottom: 4px; }
+  .garage-shortcut { min-height: 48px; }
+}
+
+@media (max-width: 360px) {
+  .garage-shortcut { gap: 5px; padding-inline: 6px; }
+  .garage-shortcut strong { font-size: 12px; }
+  .garage-shortcut small { font-size: 9px; }
+  .garage-shortcut-icon { flex-basis: 14px; height: 14px; }
 }
 </style>
 </head>
@@ -682,17 +725,18 @@ h1 span:last-child { color: var(--lime); }
       <div class="menu-body">
         <div class="eyebrow"><span></span> ENDLESS SURVIVAL</div>
         <h1><span>THUMB</span><span>DRIFT</span></h1>
-        <p class="intro" id="menuHow">Hold left or right to drift. Release to straighten.<br>Read the road and switch sides through S-bends.</p>
-        <div id="garage" class="garage" role="group" aria-label="Choose a car">
-          <button class="car-option" data-car="0" type="button" aria-pressed="true"><i class="paint amber"></i><span>SABLE 180</span></button>
-          <button class="car-option" data-car="1" type="button" aria-pressed="false"><i class="paint ice"></i><span>KESTREL 240</span></button>
-          <button class="car-option" data-car="2" type="button" aria-pressed="false"><i class="paint scarlet"></i><span>MIZU R5</span></button>
-          <button class="car-option" data-car="3" type="button" aria-pressed="false"><i class="paint violet"></i><span>NIGHTJAR GT</span></button>
-          <button class="car-option" data-car="4" type="button" aria-pressed="false"><i class="paint ivory"></i><span>SHIRO R2</span></button>
-          <button class="car-option" data-car="5" type="button" aria-pressed="false"><i class="paint bronze"></i><span>TRITON 410</span></button>
-          <button class="car-option" data-car="6" type="button" aria-pressed="false"><i class="paint jade"></i><span>KASUMI W6</span></button>
-          <button class="car-option" data-car="7" type="button" aria-pressed="false"><i class="paint sky"></i><span>CIRRUS RX</span></button>
-          <button class="car-option" data-car="8" type="button" aria-pressed="false"><i class="paint bronze"></i><span>KŌWAN PICKUP</span></button>
+        <p class="intro" id="menuHow">Hold left or right to drift. Release to straighten.</p>
+        <p id="garageRecord" class="garage-record"></p>
+        <div id="garage" class="garage" role="group" aria-label="Choose a car" aria-describedby="garageRecord">
+          <button class="car-option" data-car="0" type="button" aria-pressed="true"><i class="paint amber" aria-hidden="true"></i><span>SABLE 180</span></button>
+          <button class="car-option" data-car="4" type="button" aria-pressed="false"><i class="paint ivory" aria-hidden="true"></i><span>SHIRO R2</span></button>
+          <button class="car-option" data-car="8" type="button" aria-pressed="false"><i class="paint bronze" aria-hidden="true"></i><span>KŌWAN PICKUP</span></button>
+          <button class="car-option" data-car="2" type="button" aria-pressed="false" disabled><i class="paint scarlet" aria-hidden="true"></i><span>MIZU R5<small></small></span></button>
+          <button class="car-option" data-car="1" type="button" aria-pressed="false" disabled><i class="paint ice" aria-hidden="true"></i><span>KESTREL 240<small></small></span></button>
+          <button class="car-option" data-car="7" type="button" aria-pressed="false" disabled><i class="paint sky" aria-hidden="true"></i><span>CIRRUS RX<small></small></span></button>
+          <button class="car-option" data-car="5" type="button" aria-pressed="false" disabled><i class="paint bronze" aria-hidden="true"></i><span>TRITON 410<small></small></span></button>
+          <button class="car-option" data-car="6" type="button" aria-pressed="false" disabled><i class="paint jade" aria-hidden="true"></i><span>KASUMI W6<small></small></span></button>
+          <button class="car-option" data-car="3" type="button" aria-pressed="false" disabled><i class="paint violet" aria-hidden="true"></i><span>NIGHTJAR GT<small></small></span></button>
         </div>
         <div class="car-specs" aria-label="Selected car performance">
           <span><small>TOP SPEED</small><strong id="carTop">306 KM/H</strong></span>
@@ -742,6 +786,7 @@ h1 span:last-child { color: var(--lime); }
           <div><dt>Scrapes</dt><dd id="finalScrapes">0</dd></div>
           <div><dt>Best score</dt><dd id="finalBest">0</dd></div>
         </dl>
+        <p id="wreckCarUnlock" class="wreck-car-unlock" role="status" hidden></p>
         <button id="retry" class="primary" type="button"><span>RETRY RUN</span><span class="go-arrow" aria-hidden="true">↗</span></button>
         <button id="wreckGarage" class="secondary" type="button">Back to garage</button>
       </div>
@@ -824,12 +869,12 @@ const opening = [
 const carHandling = [
   {speed:0, response:1, rain:1, weight:1, power:1},
   {speed:2.4, response:.82, rain:1.10, weight:.91, power:1.012},
-  {speed:-4.2, response:.89, rain:.69, weight:.80, power:.98},
+  {speed:1.2, response:.89, rain:.69, weight:.80, power:1.006},
   {speed:5.6, response:1.19, rain:1.18, weight:1.14, power:1.023},
   {speed:-2.8, response:.76, rain:.82, weight:.84, power:.988},
   {speed:3.2, response:1.09, rain:1.03, weight:1.20, power:1.015},
   {speed:4.7, response:.92, rain:1.22, weight:.97, power:1.023},
-  {speed:1.5, response:.87, rain:.73, weight:1.09, power:.991},
+  {speed:2.9, response:.74, rain:.90, weight:1.09, power:1.010},
   {speed:-3.5, response:1.15, rain:1.04, weight:1.29, power:1.002}
 ];
 
@@ -3059,6 +3104,17 @@ function achievementProgress(entry) {
   return settings.progression.stats[entry.metric] || 0;
 }
 
+function carAvailable(index, bestDistance = settings.progression.stats.bestDistance) {
+  const car = garages[index];
+  return Boolean(car && bestDistance >= (car.unlockDistance ?? 0));
+}
+
+function carsUnlockedSince(distance) {
+  const best = settings.progression.stats.bestDistance;
+  return garages.filter(car => car.unlockDistance > distance && car.unlockDistance <= best)
+    .sort((a,b) => a.unlockDistance - b.unlockDistance);
+}
+
 function achievementEarned(id) {
   return settings.progression.earned.includes(id);
 }
@@ -3077,7 +3133,7 @@ function getEquippedCosmetics(carIndex) {
 
 function equipCosmetic(carIndex, slot, id) {
   const choice = cosmeticChoice(slot,id);
-  if (!Number.isInteger(carIndex) || !garages[carIndex] || !choice || (choice.requires && !achievementEarned(choice.requires))) return false;
+  if (!Number.isInteger(carIndex) || !carAvailable(carIndex) || !choice || (choice.requires && !achievementEarned(choice.requires))) return false;
   const { loadouts } = settings.progression;
   if (getEquippedCosmetics(carIndex)[slot] === id) return true;
   loadouts[carIndex] = {...loadouts[carIndex],[slot]:id};
@@ -3090,8 +3146,9 @@ function equipCosmetic(carIndex, slot, id) {
 }
 
 function beginRaceProgress(run) {
+  const bestDistance = settings.progression.stats.bestDistance;
   return {source:run,distance:0,bend:run.bendIndex,bendClean:true,kisses:0,nearMisses:0,
-    freightPasses:0,patrolClears:0,scanIn:0,saveIn:2};
+    freightPasses:0,patrolClears:0,scanIn:0,saveIn:2,startBestDistance:bestDistance,scannedDistance:bestDistance};
 }
 
 function recordRaceStep(record, run, dt) {
@@ -3134,8 +3191,10 @@ function settleAchievements(notify = true) {
 function syncRaceProgress(record, flush = false) {
   if (!record || (!flush && record.scanIn > 0)) return;
   const unlocked = settleAchievements();
+  const carUnlocked = carsUnlockedSince(record.scannedDistance).length > 0;
+  record.scannedDistance = settings.progression.stats.bestDistance;
   record.scanIn = .24;
-  if (unlocked || flush || record.saveIn <= 0) {
+  if (unlocked || carUnlocked || flush || record.saveIn <= 0) {
     saveSettings();
     record.saveIn = 2;
   }
@@ -3221,13 +3280,13 @@ function drawUnderglow(mesh, car, color, wet) {
 
 const garages = [
   { name: "Sable 180", gold: true, body: "#d9993d", top: "#ffce73", shade: "#a16b36", sill: "#463638", glass: "#354758", stripe: "#d75b32" },
-  { name: "Kestrel 240", gold: false, body: "#3c8aa0", top: "#80c8d1", shade: "#2d5574", sill: "#283041", glass: "#3a4f60", stripe: "#93b0be" },
-  { name: "Mizu R5", body: "#d8343e", top: "#f76d61", shade: "#8d2f3d", sill: "#353038", glass: "#354454", stripe: "#eacb9f" },
-  { name: "Nightjar GT", body: "#7765c1", top: "#af9be4", shade: "#463a75", sill: "#29293e", glass: "#374057", stripe: "#afc1c8" },
+  { name: "Kestrel 240", unlockDistance: 900, gold: false, body: "#3c8aa0", top: "#80c8d1", shade: "#2d5574", sill: "#283041", glass: "#3a4f60", stripe: "#93b0be" },
+  { name: "Mizu R5", unlockDistance: 500, body: "#d8343e", top: "#f76d61", shade: "#8d2f3d", sill: "#353038", glass: "#354454", stripe: "#eacb9f" },
+  { name: "Nightjar GT", unlockDistance: 5000, body: "#7765c1", top: "#af9be4", shade: "#463a75", sill: "#29293e", glass: "#374057", stripe: "#afc1c8" },
   { name: "Shiro R2", body:"#d8d0b7",top:"#f7edce",shade:"#93978d",sill:"#303842",glass:"#304453",stripe:"#ee784f" },
-  { name: "Triton 410", body:"#ba753b",top:"#f8ba64",shade:"#84503d",sill:"#302d31",glass:"#373348",stripe:"#c9a776" },
-  { name: "Kasumi W6", body:"#2f8a72",top:"#75c6a5",shade:"#386253",sill:"#293e46",glass:"#2c4250",stripe:"#c9ddb9" },
-  { name: "Cirrus RX", body:"#7a96bc",top:"#a6cde0",shade:"#4e608b",sill:"#262c42",glass:"#303d55",stripe:"#ea7669" },
+  { name: "Triton 410", unlockDistance: 2500, body:"#ba753b",top:"#f8ba64",shade:"#84503d",sill:"#302d31",glass:"#373348",stripe:"#c9a776" },
+  { name: "Kasumi W6", unlockDistance: 3500, body:"#2f8a72",top:"#75c6a5",shade:"#386253",sill:"#293e46",glass:"#2c4250",stripe:"#c9ddb9" },
+  { name: "Cirrus RX", unlockDistance: 1500, body:"#7a96bc",top:"#a6cde0",shade:"#4e608b",sill:"#262c42",glass:"#303d55",stripe:"#ea7669" },
   { name: "Kōwan Pickup", body:"#b37957",top:"#d2986f",shade:"#765143",sill:"#583e3c",glass:"#394451",stripe:"#e9ba81",pickup:true }
 ];
 
@@ -4794,7 +4853,7 @@ const garageExperience = (() => {
     const earned = achievementCatalog.reduce((sum, entry) => sum + Number(achievementEarned(entry.id)), 0);
     const count = `${earned}/${achievementCatalog.length}`;
     ui.count.textContent = count;
-    ui.shortcutCount.textContent = count;
+    ui.shortcutCount.textContent = `${count} earned`;
   }
 
   function drawRecent() {
@@ -4817,6 +4876,12 @@ const garageExperience = (() => {
   }
 
   function renderTune(options = {}) {
+    for (const option of ui.car.options) {
+      const index = Number(option.value);
+      const car = garages[index];
+      option.disabled = !carAvailable(index);
+      option.textContent = option.disabled ? `${car.name} · ${garageDistanceLabel(car.unlockDistance)}` : car.name;
+    }
     ui.car.value = String(settings.car);
     for (const tab of ui.slotTabs) {
       const selected = tab.dataset.slot === activeSlot;
@@ -4990,13 +5055,22 @@ const garageExperience = (() => {
     if (!body) return;
 
     const shortcuts = element("nav", "garage-shortcuts");
-    shortcuts.setAttribute("aria-label", "Garage workbench");
-    const tuneShortcut = button("garage-shortcut", "Customize");
-    const achievementShortcut = button("garage-shortcut", "Achievements");
-    const shortcutCount = element("span", "garage-count");
-    achievementShortcut.append(shortcutCount);
+    shortcuts.setAttribute("aria-label", "Garage");
+    const tuneShortcut = button("garage-shortcut garage-shortcut--tune");
+    const achievementShortcut = button("garage-shortcut garage-shortcut--awards");
+    const shortcutCount = element("small", "garage-count");
+    for (const [shortcut, title, detail] of [
+      [tuneShortcut, "Customize Car", element("small", "", "Paint, wheels & glow")],
+      [achievementShortcut, "Achievements", shortcutCount]
+    ]) {
+      const icon = element("span", "garage-shortcut-icon");
+      icon.setAttribute("aria-hidden", "true");
+      const copy = element("span", "garage-shortcut-copy");
+      copy.append(element("strong", "", title), detail);
+      shortcut.append(icon, copy);
+    }
     shortcuts.append(tuneShortcut, achievementShortcut);
-    body.insertBefore(shortcuts, document.getElementById("start"));
+    document.getElementById("start").after(shortcuts);
 
     const shell = element("section", "garage-workbench");
     shell.hidden = true;
@@ -5180,6 +5254,7 @@ function loadSettings() {
   }
   for (const [name,fallback] of Object.entries(switchDefaults)) loaded[name] = typeof value[name] === "boolean" ? value[name] : fallback;
   loaded.progression = loadProgression(saved?.progression,loaded.best || 0);
+  if (!carAvailable(loaded.car,loaded.progression.stats.bestDistance)) loaded.car = 0;
   return loaded;
 }
 
@@ -5205,6 +5280,10 @@ function label(element, value) {
 
 function metersLabel(meters) {
   return meters < 1000 ? `${Math.floor(meters)} m` : `${(meters / 1000).toFixed(2)} km`;
+}
+
+function garageDistanceLabel(meters) {
+  return meters < 1000 ? `${Math.floor(meters)} m` : `${Math.floor(meters / 10) / 100} km`;
 }
 
 function saveSettings() {
@@ -5262,7 +5341,20 @@ id("displayQuality").addEventListener("change",event => {
 reducedMotion.addEventListener("change",refreshSettingsPanel);
 
 function refreshMenu() {
-  for (const button of options) button.setAttribute("aria-pressed", String(Number(button.dataset.car) === settings.car));
+  let owned = 0;
+  for (const button of options) {
+    const index = Number(button.dataset.car);
+    button.disabled = !carAvailable(index);
+    button.setAttribute("aria-pressed", String(index === settings.car));
+    const requirement = button.querySelector("small");
+    if (requirement) {
+      requirement.hidden = !button.disabled;
+      label(requirement,`Unlock at ${garageDistanceLabel(garages[index].unlockDistance)}`);
+    }
+    if (!button.disabled) owned++;
+  }
+  const bestDistance = settings.progression.stats.bestDistance;
+  label(id("garageRecord"),`${owned}/${options.length} cars owned · Best run ${garageDistanceLabel(bestDistance)}`);
   label(views.menuBest, settings.best === null ? "Best —" : `Best ${scoreFormat.format(settings.best)}`);
   views.sound.setAttribute("aria-pressed", String(settings.sound));
   views.pauseSound.setAttribute("aria-pressed", String(settings.sound));
@@ -5360,6 +5452,7 @@ function goToMenu() {
 
 function showWreck() {
   syncRaceProgress(raceProgress,true);
+  const newCars = raceProgress ? carsUnlockedSince(raceProgress.startBestDistance) : [];
   raceProgress = null;
   const score = runScore(run);
   const isBest = settings.best === null || score > settings.best;
@@ -5378,6 +5471,9 @@ function showWreck() {
   label(views.finalScrapes, String(run.scrapes));
   label(views.finalBest, scoreFormat.format(settings.best));
   views.record.hidden = !isBest;
+  const unlock = id("wreckCarUnlock");
+  unlock.hidden = newCars.length === 0;
+  label(unlock,`Keys earned · ${newCars.map(car=>car.name).join(", ")}`);
   setMode("wrecked");
   id("retry").focus({ preventScroll: true });
 }
@@ -5416,7 +5512,9 @@ function refreshHUD() {
 
 for (const button of options) {
   button.addEventListener("click", () => {
-    settings.car = Number(button.dataset.car);
+    const index = Number(button.dataset.car);
+    if (mode !== "menu" || !carAvailable(index)) return;
+    settings.car = index;
     saveSettings();
     refreshMenu();
     drawWorld(run, settings.car, true, performance.now() / 1000);
