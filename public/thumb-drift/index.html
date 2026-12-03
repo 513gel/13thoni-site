@@ -3817,6 +3817,7 @@ uniform vec2 uPixels;
 uniform float uJitter;
 uniform vec3 uObject;
 uniform vec2 uTurn;
+uniform vec2 uGrade;
 varying vec2 vUV;
 varying vec3 vAffine;
 varying vec4 vColor;
@@ -3824,8 +3825,9 @@ varying vec3 vMaterial;
 varying vec3 vWorld;
 varying float vDepth;
 void main() {
-  vec3 p = vec3(aPosition.x*uTurn.x + aPosition.z*uTurn.y, aPosition.y,
-                aPosition.z*uTurn.x - aPosition.x*uTurn.y) + uObject;
+  vec2 along = vec2(aPosition.x*uTurn.x + aPosition.z*uTurn.y,
+                    aPosition.z*uTurn.x - aPosition.x*uTurn.y);
+  vec3 p = vec3(along.x, aPosition.y + dot(along,uGrade), along.y) + uObject;
   vec3 relative = p - uEye;
   float x = dot(relative.xz, vec2(uHeading.x, -uHeading.y));
   float z = dot(relative.xz, uHeading.yx);
@@ -3950,7 +3952,7 @@ function initGraphics() {
   if (!gl) return null;
   try {
     const scene = program(sceneVertex, sceneFragment, ["aPosition", "aUV", "aColor", "aMaterial"],
-      ["uEye","uHeading","uScale","uCenter","uPixels","uJitter","uObject","uTurn","uAtlas","uBillboards","uCar","uCarTurn","uFog","uFogRange","uTime","uSceneryMotion"]);
+      ["uEye","uHeading","uScale","uCenter","uPixels","uJitter","uObject","uTurn","uGrade","uAtlas","uBillboards","uCar","uCarTurn","uFog","uFogRange","uTime","uSceneryMotion"]);
     const sky = program(skyVertex, skyFragment, ["aPoint"], ["uHorizon", "uWeather"]);
     const skyBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
@@ -4028,7 +4030,9 @@ const billboardStations = {
   roofs:{offsets:[52,152,256],snap:20,phase:12},
   flyovers:{offsets:[68,228],snap:84,phase:40},
   market:{offsets:[56,156,264],snap:16,phase:12},
-  quay:{offsets:[52,148,252]}
+  quay:{offsets:[52,148,252]},
+  apartments:{offsets:[280]},
+  drydock:{offsets:[272]}
 };
 
 const additionBillboards = {offsets:[120,248]};
@@ -4048,7 +4052,7 @@ function adForStation(slot, rotation) {
 }
 
 function roadBillboardAt(distance,zone,rotation) {
-  const layout = zone.signTile ? additionBillboards : billboardStations[zone.kind];
+  const layout = billboardStations[zone.kind] || (zone.signTile ? additionBillboards : null);
   if (!layout) return null;
   const district = Math.floor(distance/DISTRICT_SIZE);
   const origin = district*DISTRICT_SIZE;
@@ -4064,7 +4068,7 @@ function roadBillboardAt(distance,zone,rotation) {
 function billboardMount(mesh,frame,x,foot,z,angle,index,height,{clearance=.45}={}) {
   const [xx,,zz] = point(frame,x,foot,z);
   const c = Math.cos(angle), s = Math.sin(angle);
-  const center = {x:xx,z:zz,c:frame.c*c-frame.s*s,s:frame.s*c+frame.c*s};
+  const center = {x:xx,y:frame.y,z:zz,c:frame.c*c-frame.s*s,s:frame.s*c+frame.c*s};
   const to = depth => ({...center,x:xx+depth*center.s,z:zz+depth*center.c});
   const half = height*BILLBOARDS[index].aspect*.5;
   const bottom = foot+clearance;
@@ -4106,11 +4110,13 @@ const routeAdditions = [
   {kind:"coast", sign:["CLIFF","COAST"], wall:"#958278", stripe:"#8d6c61", coping:"#b19a83", material:MAT.concrete, atmosphere:.22, lamp:"#eccda0", road:"#555760", shore:{side:-1,water:"#344965",reflection:"#66808c",parapet:"#75838c"}},
   {kind:"shrine", sign:["HILLSIDE","SHRINE"], wall:"#87756c", stripe:"#9b463e", coping:"#80716c", material:MAT.brick, atmosphere:.28, lamp:"#ffd29c", road:"#514952"},
   {kind:"substation", sign:["GRID","SUBSTATION"], wall:"#7b7e88", stripe:"#655c84", coping:"#9197a3", material:MAT.steel, atmosphere:.54, lamp:"#c2d2f0", road:"#494d5e"},
-  {kind:"rightHarbor", sign:["TIDE","MARINA"], wall:"#788680", stripe:"#a17957", coping:"#9a9c8d", material:MAT.concrete, atmosphere:.39, lamp:"#f8d2a6", road:"#515762", shore:{side:1,water:"#324959",reflection:"#7b8186",parapet:"#a39a88"}}
+  {kind:"rightHarbor", sign:["TIDE","MARINA"], wall:"#788680", stripe:"#a17957", coping:"#9a9c8d", material:MAT.concrete, atmosphere:.39, lamp:"#f8d2a6", road:"#515762", shore:{side:1,water:"#324959",reflection:"#7b8186",parapet:"#a39a88"}},
+  {kind:"apartments", sign:["HILLSIDE","APARTMENTS"], wall:"#a38e83", stripe:"#84615e", coping:"#8c7f81", material:MAT.concrete, atmosphere:.25, lamp:"#ffe0a1", road:"#585057"},
+  {kind:"drydock", sign:["SHIPYARD","DRY DOCK"], wall:"#829099", stripe:"#985e52", coping:"#75818a", material:MAT.concrete, atmosphere:.57, lamp:"#e5e0ba", road:"#4d5561"}
 ].map((district,index)=>({...district,signTile:DISTRICT_SIGN_START+index}));
 
-// Each cycle shows all 19 districts. Seeded swaps let shorter runs reach different districts.
-const districtRoute = ["containers",0,1,"rail",2,"quay",3,"tunnel",4,"pumps",5,"roofs",6,"flyovers",7,"market",8,9,10];
+// Seeded swaps let shorter runs reach different districts.
+const districtRoute = ["containers",0,1,"rail",2,"quay",3,"tunnel",4,"pumps",5,"roofs",6,"flyovers",7,"market",8,9,10,11,12];
 const districtsByKind = Object.fromEntries(originalDistricts.map(district=>[district.kind,district]));
 
 function districtAt(distance,seed=0) {
@@ -4147,8 +4153,9 @@ function graffitiAt(distance,seed=0) {
   const station = slot*GRAFFITI_SPACING + 4 + 4*Math.floor(hash(slot*11+42)*7);
   if (station !== distance) return null;
   const index = ((slot%GRAFFITI.length)*17+cycle*13+6)%GRAFFITI.length;
-  const shore = districtAt(distance,seed).shore;
-  const side = shore ? -shore.side : hash(slot*13+204)>=.5 ? 1 : -1;
+  const zone = districtAt(distance,seed);
+  const byDock = drydockRoadOpening(distance,zone) || drydockRoadOpening(distance+6,zone);
+  const side = zone.shore ? -zone.shore.side : byDock ? 1 : hash(slot*13+204)>=.5 ? 1 : -1;
   return {index,side};
 }
 
@@ -4176,7 +4183,8 @@ function wallDetails(mesh,course,d,a,seed=0) {
   }
   if (d < 16 || d%52 !== 16) return;
   const side = hash(d+33) > .5 ? -1 : 1;
-  if (districtAt(d,seed).shore?.side===side || side===bay) return;
+  const zone = districtAt(d,seed);
+  if (zone.shore?.side===side || side===bay || (side===-1 && drydockRoadOpening(d,zone))) return;
   const inset = side*(HALF_ROAD-.031);
   const end = frameAt(course,d+1.48);
   if (d%104 === 16) {
@@ -4326,13 +4334,15 @@ function architecture(mesh,course,d,a,adRotation,zone) {
   }
   if (kind==="flyovers" && d%84===40) viaduct(mesh,course,d,a,ad);
   if (zone.signTile) {
-    const place = industrialDistricts[kind] || landmarkDistricts[kind];
-    place(mesh,course,d,a,side,d%DISTRICT_SIZE);
+    const local = d%DISTRICT_SIZE;
+    if (kind==="apartments") drawHillsideApartments(mesh,course,d,a,side,local);
+    else if (kind==="drydock") drawDryDock(mesh,course,d,a,side,local);
+    else (industrialDistricts[kind] || landmarkDistricts[kind])(mesh,course,d,a,side,local);
   } else if (d%(kind==="roofs" ? 20 : 36)===12) {
     depot(mesh,course,d,a,zone.shore ? -zone.shore.side : -side,kind,ad);
   }
   if (ad !== null && !["roofs","flyovers","market"].includes(kind)) {
-    const shoulder = zone.shore ? -zone.shore.side : -side;
+    const shoulder = kind==="apartments" ? -1 : kind==="drydock" ? 1 : zone.shore ? -zone.shore.side : -side;
     billboardMount(mesh,a,shoulder*8.8,0,0,shoulder*.20,ad,3.32,{clearance:5.05});
   }
 }
@@ -4888,6 +4898,356 @@ function tideMarina(mesh,course,d,a,side,local) {
 }
 
 const landmarkDistricts = {neon:arcadeBlock,cedar:cedarCut,stadium:stadiumRing,coast:cliffCoast,shrine:hillsideShrine,rightHarbor:tideMarina};
+
+
+const hillsideCatBalconies = [
+  {station:64, x:6.55, height:5.10},
+  {station:144, x:6.55, height:8.00},
+  {station:224, x:6.55, height:10.90}
+];
+const hillsideBuildings = new Map([
+  [12,3], [32,4], [56,5], [84,5], [116,4], [136,6], [156,5],
+  [196,6], [216,6], [236,5], [272,5], [292,4], [308,3]
+]);
+const hillsideStairs = new Map([[100,4],[176,5],[252,5]]);
+const hillsideWalls = [
+  ["#967667","#b39580","#65565c","#985f55"],
+  ["#7e8282","#a3a399","#555a67","#55736e"],
+  ["#a48a73","#b9aa93","#635766","#81926b"],
+  ["#8c747c","#a78989","#635465","#8c616b"]
+];
+const hillsideLight = ["#a6c4b2","#ffc788","#f2a77a","#e6d6a1","#303747"];
+const hillsideCloth = ["#dbbea8","#749f9d","#bd7880","#a49ac0","#d8aa72"];
+const hillsideFloor = level => 2.14+2.9*level;
+
+function hillsideResidentBalcony(local) {
+  if (local===92 || local===224) return {x:6.97,height:hillsideFloor(local===92 ? 1 : 3),side:1};
+  return null;
+}
+
+// Keep each building straight and level as the road curves and steps down under it.
+function hillsideAxis(anchor) {
+  return z=>({...anchor,x:anchor.x+z*anchor.s,z:anchor.z+z*anchor.c});
+}
+
+function hillsideLaundry(mesh,at,base,offset,seed) {
+  const x=6.72, spans=[offset,offset+1.35,offset+2.8];
+  for (const [i,z] of spans.entries()) {
+    const pin=at(z), y=base+1.73;
+    if (i!==1) plane(mesh,pin,at(z+.067),x,base+.84,y+.01,"#687071",MAT.steel);
+    if (i===2) continue;
+    const end=at(spans[i+1]), dip=i===0 ? -.13 : .13;
+    face(mesh,[point(pin,x,y),point(end,x,y+dip),point(end,x,y+dip+.045),point(pin,x,y+.045)],"#b2a19a",MAT.steel);
+    const from=at(z+.16), fold=at(z+.65), to=at(z+(i===1 ? 1.11 : 1.24));
+    const tint=hillsideCloth[(seed+i*2)%hillsideCloth.length];
+    const hem=y-(i===1 ? .80 : .57), top=y+dip*.45;
+    face(mesh,[point(from,x,top),point(fold,x-.11,top),point(fold,x-.15,hem),point(from,x,hem+.06)],tint,MAT.enamel,{lights:[1.07,.88,.79,.97]});
+    face(mesh,[point(fold,x-.11,top),point(to,x+.045,top+dip*.4),point(to,x+.06,hem+.12),point(fold,x-.15,hem)],tint,MAT.enamel,{lights:[.88,.99,.94,.78]});
+  }
+}
+
+function hillsideFacadeWindows(mesh,at,base,seed,soft) {
+  for (const [unit,z] of [-5.98,-1.58,2.77].entries()) {
+    const end=z+2.73, from=at(z), to=at(end);
+    const tint=hillsideLight[(seed+unit*2)%hillsideLight.length];
+    const lit=tint!=="#303747";
+    plane(mesh,at(z-.08),at(end+.08),8.375,base+.11,base+2.36,soft,MAT.steel);
+    plane(mesh,from,to,8.355,base+.17,base+2.29,"#333740",MAT.enamel);
+    plane(mesh,at(z+.13),at(end-.13),8.332,base+.28,base+2.16,tint,MAT.glass,{emit:lit ? .37 : .03});
+    plane(mesh,at(z+1.23),at(z+1.38),8.316,base+.24,base+2.21,"#615b60",MAT.enamel);
+    const curtain=at(end-.70), curtainEnd=at(end-.15);
+    if (lit) plane(mesh,curtain,curtainEnd,8.311,base+.32,base+2.14,tint,MAT.enamel,{lights:[.63,.78,.85,.63],emit:.14});
+    ground(mesh,at(z-.18),at(end+.17),8.04,8.41,base+2.37,soft,MAT.concrete);
+  }
+}
+
+function hillsideEndWindows(mesh,at,base,seed) {
+  const trim=at(-7.64), glass=at(-7.66);
+  for (const [i,x] of [9.14,11.48,13.77].entries()) {
+    const tint=hillsideLight[(seed+i*3)%hillsideLight.length], lit=tint!=="#303747";
+    cross(mesh,trim,x-.08,x+1.78,base+.51,base+2.25,"#554953",MAT.steel);
+    cross(mesh,glass,x+.04,x+1.65,base+.61,base+2.14,tint,MAT.glass,{emit:lit ? .39 : .03});
+    cross(mesh,at(-7.68),x+.46,x+.56,base+.58,base+2.17,"#746a68",MAT.steel);
+    cross(mesh,at(-7.68),x,x+1.70,base+1.38,base+1.46,"#746a68",MAT.steel);
+  }
+}
+
+function hillsideBalcony(mesh,at,base,accent,cat) {
+  block(mesh,at(-7.15),at(7.15),6.42,8.53,base-.24,base,"#978674",MAT.concrete);
+  plane(mesh,at(-7.12),at(7.12),6.41,base-.17,base-.045,accent,MAT.enamel);
+  const spans=cat ? [[-7.01,-.86],[.86,7.01]] : [[-7.01,7.01]];
+  for (const [from,to] of spans) {
+    for (const y of [base+.27,base+.96]) plane(mesh,at(from),at(to),6.45,y,y+.077,"#53515b",MAT.enamel);
+    const gaps=Math.ceil((to-from)/.77);
+    for (let i=0;i<=gaps;i++) {
+      const z=from+(to-from)*i/gaps;
+      plane(mesh,at(z-.034),at(z+.034),6.46,base+.03,base+1.02,"#5d555c",MAT.enamel);
+    }
+  }
+  for (const z of [-7.03,7.03]) cross(mesh,at(z),6.46,8.35,base+.87,base+.97,"#53515b",MAT.steel);
+  if (cat) {
+    block(mesh,at(-.86),at(.86),6.43,7.06,base-.02,base+.06,"#bba287",MAT.concrete);
+    plane(mesh,at(-.86),at(.86),7.075,base+.92,base+1.00,"#59565e",MAT.enamel);
+  }
+}
+
+function hillsideApartmentBlock(mesh,anchor,local,storeys) {
+  const at=hillsideAxis(anchor), top=hillsideFloor(storeys);
+  const variant=Math.floor(local/12)%hillsideWalls.length;
+  const [main,soft,shade,accent]=hillsideWalls[variant];
+  const cat=hillsideCatBalconies.find(ledge=>ledge.station===local+8);
+  block(mesh,at(-7.62),at(7.62),8.39,16.1,-1.55,top,main,variant===0 ? MAT.brick : MAT.concrete);
+  block(mesh,at(-7.61),at(7.61),8.31,16.15,-.57,2.03,shade,MAT.brick);
+  for (let level=0;level<storeys;level++) {
+    const base=hillsideFloor(level), décor=Math.floor(local/4)+level*3;
+    hillsideEndWindows(mesh,at,base,décor);
+    hillsideFacadeWindows(mesh,at,base,décor,shade);
+    hillsideBalcony(mesh,at,base,accent,cat && Math.abs(cat.height-base-.06)<.01);
+    if ((level+variant)%3!==0 && level<storeys-1) hillsideLaundry(mesh,at,base,1.78,décor);
+    if ((level+variant)%2===0) block(mesh,at(-6.67),at(-6.05),7.58,8.18,base+.34,base+.76,soft,MAT.grating);
+    block(mesh,at(-6.72),at(-5.56),6.53,6.91,base+.01,base+.27,accent,MAT.brick);
+  }
+  block(mesh,at(-7.76),at(7.76),8.21,16.26,top-.07,top+.38,soft,MAT.concrete);
+  block(mesh,at(-3.8),at(2.15),12.3,15.26,top+.38,top+1.86,shade,MAT.concrete);
+  block(mesh,at(-3.98),at(2.28),12.15,15.42,top+1.83,top+2.06,soft,MAT.steel);
+  if (variant%2===0) {
+    cross(mesh,at(4.8),11.32,11.44,top+.31,top+2.66,"#62616e",MAT.steel);
+    cross(mesh,at(4.8),10.17,12.31,top+2.24,top+2.36,"#62616e",MAT.steel);
+  }
+}
+
+function hillsideStairwell(mesh,anchor,storeys) {
+  const at=hillsideAxis(anchor);
+  const foundation=2.14, bottomX=6.42, topX=13.23;
+  const lastLanding=foundation+storeys*2.9, roof=lastLanding+2.48;
+  const posts="#6d656d", concrete="#a09788", tread="#8a8582", rail="#77635e", amber="#ffca85";
+  block(mesh,at(-4.3),at(4.15),bottomX,topX,-1.5,foundation,posts,MAT.brick);
+  block(mesh,at(3.80),at(4.38),bottomX,topX,foundation,roof,concrete,MAT.concrete);
+  for (const x of [bottomX,topX-.42]) {
+    for (const z of [-4.25,3.48]) block(mesh,at(z),at(z+.39),x,x+.42,foundation,roof,posts,MAT.concrete);
+  }
+  for (let level=0;level<storeys;level++) {
+    const y=foundation+level*2.9, from=level%2 ? 11.99 : 7.85, to=level%2 ? 7.85 : 11.99;
+    const z=level%2 ? .05 : -1.64, back=z+1.58;
+    const lower=point(at(z),from,y), upper=point(at(z),to,y+2.9), steps=8;
+    const stairsX=i=>from+(to-from)*i/steps;
+    for (let i=0;i<steps;i++) {
+      const x=stairsX(i), end=stairsX(i+1), h=y+(i+1)*2.9/steps;
+      ground(mesh,at(z),at(back),x,end,h,tread,MAT.concrete);
+      plane(mesh,at(z),at(back),x,h-2.9/steps,h,concrete,MAT.concrete);
+    }
+    face(mesh,[lower,upper,point(at(z),to,y+3.00),point(at(z),from,y+.1)],"#8f716b",MAT.steel);
+    face(mesh,[point(at(z),from,y+.97),point(at(z),to,y+3.87),point(at(z),to,y+3.96),point(at(z),from,y+1.06)],rail,MAT.enamel);
+    for (const i of [0,2,4,6,8]) {
+      const x=stairsX(i), h=y+i*2.9/steps;
+      cross(mesh,at(z),x-.034,x+.034,h,h+1,rail,MAT.steel);
+    }
+    block(mesh,at(-2.01),at(3.79),level%2 ? 11.97 : 6.77,level%2 ? 12.81 : 7.87,y-.19,y,concrete,MAT.concrete);
+    cross(mesh,at(3.773),9.19,10.42,y+.44,y+2.48,"#655b60",MAT.steel);
+    cross(mesh,at(3.75),9.32,10.30,y+.54,y+2.34,"#dfb083",MAT.glass,{emit:.40});
+    cross(mesh,at(3.73),8.69,10.97,y+2.49,y+2.63,amber,MAT.solid,{emit:.86});
+    plane(mesh,at(-4.09),at(-3.3),6.405,y+2.49,y+2.62,amber,MAT.solid,{emit:.6});
+  }
+  const x=storeys%2 ? 11.97 : 6.77;
+  block(mesh,at(-2.01),at(3.79),x,x+.88,lastLanding-.19,lastLanding,concrete,MAT.concrete);
+  cross(mesh,at(3.77),8.76,10.85,lastLanding+.28,lastLanding+1.83,"#d5a382",MAT.glass,{emit:.33});
+  cross(mesh,at(3.75),9.67,9.83,lastLanding+.27,lastLanding+1.84,rail,MAT.steel);
+  ground(mesh,at(-2.44),at(-1.5),7.28,11.82,roof-.28,amber,MAT.solid,{emit:.90});
+  block(mesh,at(-4.41),at(4.51),6.32,13.36,roof-.26,roof,concrete,MAT.concrete);
+}
+
+function drawHillsideApartments(mesh,course,d,a,side,local) {
+  const storeys=hillsideBuildings.get(local);
+  const flights=hillsideStairs.get(local);
+  if (storeys) hillsideApartmentBlock(mesh,frameAt(course,d+8),local,storeys);
+  if (flights) hillsideStairwell(mesh,frameAt(course,d+4),flights);
+  if (local%44===28) {
+    const back=frameAt(course,d+14), end=frameAt(course,d+24);
+    ground(mesh,a,back,-30,-13,.75,"#515750",MAT.concrete);
+    ground(mesh,a,end,-35,-21,2.04,"#4c4e53",MAT.concrete);
+    plane(mesh,a,end,-21,.66,2.04,"#657069",MAT.brick);
+    block(mesh,back,end,-32,-23,1.98,6.5+hash(d+67)*3.7,"#696473",MAT.concrete);
+    plane(mesh,frameAt(course,d+15),frameAt(course,d+23),-22.985,4.4,5.75,"#b69c8b",MAT.windows,{emit:.23});
+  }
+}
+
+
+// One rigid ship is set diagonally in its cradle. Only the upper bow spans the road.
+const dryDockHull = [
+  // Distance along the ship, then [half beam, height] from keel to deck.
+  [-64, [[4.1,4.1],[10.6,7.0],[12.5,11.6],[12.65,12.45],[12.35,17.0]]],
+  [-53, [[5.2,2.9],[12.1,6.5],[14.1,11.2],[14.25,12.05],[14.0,16.5]]],
+  [-34, [[5.7,2.9],[12.9,6.3],[15.0,11.0],[15.1,11.85],[14.8,16.25]]],
+  [-16, [[5.5,3.35],[12.1,6.5],[14.4,11.25],[14.55,12.1],[14.3,16.45]]],
+  [ -4, [[4.4,5.0],[10.0,7.4],[12.6,11.65],[12.75,12.5],[13.0,16.9]]],
+  [  4, [[3.9,8.75],[7.6,9.5],[10.1,12.25],[10.4,13.10],[11.15,17.85]]],
+  [ 12, [[2.75,9.35],[5.1,10.1],[7.0,12.95],[7.45,13.8],[9.05,19.25]]],
+  [ 20, [[.94,10.2],[2.55,10.85],[3.65,14.1],[4.04,14.95],[5.80,20.5]]],
+  [ 29, [[.10,13.3],[.19,14.0],[.35,15.95],[.46,16.8],[.62,21.6]]],
+  [31.5,[[.07,17.6],[.10,18.17],[.14,19.25],[.17,19.8],[.20,21.8]]]
+];
+
+function drydockRoadOpening(distance,zone) {
+  const local = distance%DISTRICT_SIZE;
+  return zone.kind==="drydock" && local>=44 && local<240;
+}
+
+function drydockRoadParapet(mesh,course,d,a,b,zone) {
+  block(mesh,a,b,-5.57,-HALF_ROAD,.01,.91,zone.wall,MAT.concrete);
+  block(mesh,a,b,-5.59,-5.19,.86,1.04,"#6d717c",MAT.steel);
+  if (d%12===4) {
+    const back=frameAt(course,d+.37);
+    block(mesh,a,back,-5.68,-5.23,.07,1.25,"#62656d",MAT.steel);
+    cross(mesh,a,-5.58,-5.28,1.03,1.17,"#d29b65",MAT.enamel,{emit:.46});
+  }
+  const local = d%DISTRICT_SIZE;
+  if (local===44 || local===236) cross(mesh,local===44 ? a : b,-5.62,-HALF_ROAD,1.03,3.72,zone.wall,MAT.concrete);
+}
+
+function drawDryDockShip(mesh,anchor) {
+  const shipPoint = (p,q,h) => point(anchor,-17+.94*p-.342*q,h,.342*p+.94*q);
+  const panel = (corners,color,material,options) => face(mesh,corners.map(([p,q,h])=>shipPoint(p,q,h)),color,material,options);
+  const project = (p,stations,side) => stations.map(([q,h])=>[p,side*q,h]);
+  const colors = ["#783d3d","#b16053","#bfa889","#455562"];
+  const materials = [MAT.rust,MAT.steel,MAT.enamel,MAT.steel];
+
+  for (let i=1;i<dryDockHull.length;i++) {
+    const [from,profile] = dryDockHull[i-1];
+    const [to,next] = dryDockHull[i];
+    for (const side of [-1,1]) {
+      const a = project(from,profile,side);
+      const b = project(to,next,side);
+      const shade = (side<0 ? 1 : .77) * (i%3===1 ? .95 : 1);
+      for (let layer=0;layer<colors.length;layer++) {
+        const tiles = Math.max(.45,(to-from)/8.2);
+        panel([a[layer],b[layer],b[layer+1],a[layer+1]],colors[layer],materials[layer],{
+          lights:[shade*.83,shade*.91,shade*1.09,shade],uv:[[0,.999],[tiles,.999],[tiles,0],[0,0]]
+        });
+        if (layer===2) continue;
+        // Stepped weld lines follow the changing curvature of each plate.
+        const seam = (start,end,t) => [mix(start[0],end[0],t),mix(start[1],end[1],t)+side*.035,mix(start[2],end[2],t)];
+        const t = Math.max(.025,.19/(to-from));
+        panel([seam(a[layer],b[layer],0),seam(a[layer],b[layer],t),
+          seam(a[layer+1],b[layer+1],t),seam(a[layer+1],b[layer+1],0)],layer===3 ? "#2c3943" : "#663f3e",MAT.solid);
+      }
+      panel([a[4],[from,a[4][1],a[4][2]+.28],[to,b[4][1],b[4][2]+.28],b[4]],"#65777b",MAT.steel);
+    }
+    const join = (layer,color,material) => {
+      const [q,h] = profile[layer], [r,k] = next[layer];
+      panel([[from,-q,h],[from,q,h],[to,r,k],[to,-r,k]],color,material);
+    };
+    join(0,"#633b39",MAT.rust);
+    join(4,"#696e6e",MAT.steel);
+  }
+
+  for (const end of [dryDockHull[0],dryDockHull.at(-1)]) {
+    const [p,profile] = end;
+    for (let i=0;i<colors.length;i++) {
+      const [a,y] = profile[i], [b,h] = profile[i+1];
+      panel([[p,-a,y],[p,a,y],[p,b,h],[p,-b,h]],colors[i],materials[i]);
+    }
+  }
+
+  function shipBlock(p1,p2,q1,q2,y1,y2,color,material,options) {
+    const a = shipPoint(p1,0,0), b = shipPoint(p2,0,0);
+    const heading = {s:anchor.s*.342+anchor.c*.94,c:anchor.c*.342-anchor.s*.94};
+    block(mesh,{x:a[0],z:a[2],...heading},{x:b[0],z:b[2],...heading},-q2,-q1,y1,y2,color,material,options);
+  }
+
+  // Bridge, illuminated windows, funnels and mast make the silhouette read as a freighter on approach.
+  shipBlock(-61,-42,-10.1,10.1,16.45,22.6,"#a29481",MAT.enamel);
+  shipBlock(-60,-45,-11,11,22.55,25,"#b8ae97",MAT.enamel);
+  shipBlock(-60.6,-44.25,-11.25,11.25,24.95,25.45,"#766965",MAT.steel);
+  for (let q=-9.8;q<10;q+=2.45) {
+    panel([[-44.96,q,23],[-44.96,q+1.94,23],[-44.96,q+1.94,24.42],[-44.96,q,24.42]],"#748689",MAT.glass,{emit:.35});
+  }
+  for (const p of [-58.55,-55.69,-52.83,-49.97,-47.11]) for (const q of [-11.03,11.03]) {
+    panel([[p,q,23],[p+2.15,q,23],[p+2.15,q,24.43],[p,q,24.43]],"#83908b",MAT.glass,{emit:.42});
+  }
+  for (const q of [-6.5,3.6]) {
+    shipBlock(-58.5,-54.5,q,q+2.9,25.4,29.15,"#6b5158",MAT.steel);
+    shipBlock(-58.75,-54.3,q-.24,q+3.14,28.75,29.65,"#3b3b48",MAT.steel);
+  }
+  shipBlock(-51,-50.42,-.28,.28,25.3,33.1,"#a39681",MAT.steel);
+  shipBlock(-51.18,-50.23,-4.65,4.65,29.85,30.11,"#9c8d7f",MAT.steel);
+  shipBlock(-51.15,-50.27,-.36,.36,32.93,33.33,"#ed765a",MAT.enamel,{emit:.8});
+
+  for (const p of [-41,-26,-11]) shipBlock(p,p+9,-7.8,7.8,16.34,16.99,"#615c58",MAT.rust);
+  for (const p of [-49,-30,-12,0]) {
+    shipBlock(p,p+2.6,-7.7,7.7,0,.64,"#8e8074",MAT.concrete);
+    shipBlock(p+.35,p+2.25,-4.8,4.8,.60,p===0 ? 6.6 : 3.9,"#715c54",MAT.rust);
+  }
+
+  // Tapered face panels around the anchor and high worklamps mark the path under the forefoot.
+  const anchorRim = [[12.6,-7.56,15.1],[14.17,-7.05,14.95],[15.32,-6.5,15.67],
+    [15.31,-6.68,16.73],[13.96,-7.33,17.05],[12.66,-7.84,16.48]];
+  const anchorSocket = [13.97,-7.31,16.0];
+  const socketFill = (outline,color,material) => {
+    for (let i=0;i<outline.length;i++) panel([anchorSocket,outline[i],outline[(i+1)%outline.length]],color,material);
+  };
+  socketFill(anchorRim,"#222634",MAT.steel);
+  for (const p of [12.4,18.2,23.9]) {
+    const q = (p>20 ? .89 : p>14 ? 1.46 : 2.23);
+    const h = p>20 ? 11.22 : p>14 ? 9.92 : 9.36;
+    shipBlock(p,p+.69,-q,q,h-.21,h,"#d89c64",MAT.enamel,{emit:.58});
+  }
+}
+
+function drawDryDockScaffolding(mesh,course,d,a,local) {
+  const b = frameAt(course,d+ROAD_TILE);
+  const brace = (x,base,top,color) => {
+    face(mesh,[point(a,x,base),point(a,x,base+.17),point(b,x,top+.17),point(b,x,top)],color,MAT.steel);
+  };
+  const steel = "#91847c";
+  block(mesh,a,b,-10.6,-7.54,7.6,7.8,"#837568",MAT.grating);
+  ground(mesh,a,b,-8.15,-7.64,7.81,"#b0986f",MAT.steel);
+  ground(mesh,a,b,-8.24,-8.15,7.815,"#d9aa66",MAT.paint);
+  for (const h of [3.62,7.53,8.69]) plane(mesh,a,b,-7.55,h,h+.105,steel,MAT.steel);
+  for (const x of [-10.48,-7.57]) {
+    const foot = frameAt(course,d+.21);
+    block(mesh,a,foot,x-.105,x+.105,.052,8.82,steel,MAT.steel);
+    brace(x,3.76,7.56,"#908982");
+    brace(x,7.56,3.76,"#777681");
+  }
+  if (local%12===4 || local===112 || local===124 || local===132) {
+    const lampEnd = frameAt(course,d+.5);
+    block(mesh,a,lampEnd,-7.83,-7.32,9.24,9.47,"#73675a",MAT.steel);
+    ground(mesh,a,lampEnd,-7.79,-7.36,9.237,"#ffce8b",MAT.solid,{emit:1});
+    cross(mesh,a,-7.79,-7.36,9.25,9.41,"#ffbe76",MAT.enamel,{emit:.72});
+    block(mesh,a,frameAt(course,d+.17),-7.66,-7.50,8.82,9.43,steel,MAT.steel);
+  }
+}
+
+function drawDryDock(mesh,course,d,a,_side,local) {
+  if (local>=52 && local<244) {
+    const b = frameAt(course,d+ROAD_TILE);
+    ground(mesh,a,b,-89,-6.15,-.126,"#504954",MAT.concrete);
+    ground(mesh,a,b,-13.1,-7.15,-.108,"#59515a",MAT.steel);
+    ground(mesh,a,b,-12.51,-12.38,-.096,"#a17d59",MAT.paint);
+    ground(mesh,a,b,-8.2,-8.06,-.096,"#a17d59",MAT.paint);
+  }
+  if (local>=100 && local<148) drawDryDockScaffolding(mesh,course,d,a,local);
+  if (local===224) {
+    const start=frameAt(course,d-3.7), end=frameAt(course,d+3.7);
+    block(mesh,start,end,-11.20,-7.68,7.55,7.8,"#80706e",MAT.grating);
+    for (const x of [-10.96,-8.03]) for (const f of [start,end]) {
+      block(mesh,f,eventFrame(f,0,.23),x-.14,x+.14,-.10,8.87,"#746e76",MAT.steel);
+    }
+    plane(mesh,start,end,-7.71,8.69,8.79,"#a89179",MAT.steel);
+    plane(mesh,start,end,-7.72,8.12,8.19,"#77717a",MAT.steel);
+    block(mesh,start,eventFrame(start,0,.6),-9.94,-8.18,8.95,9.17,"#b3a28f",MAT.steel);
+    cross(mesh,start,-9.72,-8.45,8.96,9.07,"#ebd091",MAT.solid,{emit:.72});
+  }
+  if (local===136) drawDryDockShip(mesh,a);
+  if (local===72 || local===204) crane(mesh,course,d,a,-1);
+  if (local===60 || local===188 || local===228) {
+    const end = frameAt(course,d+4.75);
+    block(mesh,a,end,-16.5,-11.5,.01,3.09,"#726269",MAT.steel);
+    block(mesh,a,end,-16.57,-11.42,2.97,3.19,"#887a72",MAT.steel);
+    cross(mesh,a,-15.8,-11.7,.43,2.53,"#867974",MAT.grating);
+    cross(mesh,a,-12.96,-12.23,2.56,2.78,"#d79b68",MAT.enamel,{emit:.46});
+  }
+}
 
 
 const feetPerMeter = 1 / .3048;
@@ -5780,7 +6140,12 @@ function underglowColor(option, distance, slip, wet) {
 function drawUnderglow(mesh, car, color, wet) {
   if (!color) return;
   const rings = [[.72,1.77,.44],[1.11,2.12,.30],[1.46,2.49,.16],[1.79,2.85,.065]];
-  const edge = (phase,wide,long) => point(car,Math.cos(phase)*wide,.046,Math.sin(phase)*long*(wet ? 1.09 : 1));
+  const surface = (x,y,z) => {
+    const p = point(car,x,y,z);
+    p[1]+=(p[0]-car.x)*(car.gradeX ?? 0)+(p[2]-car.z)*(car.gradeZ ?? 0);
+    return p;
+  };
+  const edge = (phase,wide,long) => surface(Math.cos(phase)*wide,.046,Math.sin(phase)*long*(wet ? 1.09 : 1));
   for (let i=0;i<rings.length;i++) {
     const [wide,long,alpha] = rings[i];
     const [innerWide,innerLong] = rings[i-1] || [0,0];
@@ -5791,8 +6156,8 @@ function drawUnderglow(mesh, car, color, wet) {
     }
   }
   for (const side of [-1,1]) {
-    face(mesh,[point(car,side*.90,.069,-1.54),point(car,side*.99,.069,-1.54),
-      point(car,side*.99,.069,1.46),point(car,side*.90,.069,1.46)],color,MAT.solid,{alpha:.65,emit:1});
+    face(mesh,[surface(side*.90,.069,-1.54),surface(side*.99,.069,-1.54),
+      surface(side*.99,.069,1.46),surface(side*.90,.069,1.46)],color,MAT.solid,{alpha:.65,emit:1});
   }
 }
 
@@ -6395,7 +6760,8 @@ function drawArticulatedTrailer(course,event,eye,uniforms) {
   const hitch=point(hitchTrack,event.x,0);
   const rear=point(rearTrack,event.x,0);
   const angle=Math.atan2(hitch[0]-rear[0],hitch[2]-rear[2]);
-  trafficObject(trafficModels.fleet.trailer,hitch,{c:Math.cos(angle),s:Math.sin(angle)},eye,uniforms);
+  const grade=(hitch[1]-rear[1])/Math.max(1,Math.hypot(hitch[0]-rear[0],hitch[2]-rear[2]));
+  trafficObject(trafficModels.fleet.trailer,hitch,{c:Math.cos(angle),s:Math.sin(angle),grade},eye,uniforms);
 }
 
 
@@ -6617,6 +6983,8 @@ function trafficTrackFrame(course,distance) {
 function trafficObject(model,position,frame,eye,uniforms,turn=1) {
   gl.uniform3f(uniforms.uObject,position[0]-eye[0],position[1],position[2]-eye[2]);
   gl.uniform2f(uniforms.uTurn,frame.c*turn,frame.s*turn);
+  const grade = frame.grade ?? 0;
+  gl.uniform2f(uniforms.uGrade,frame.s*grade,frame.c*grade);
   useMesh(model);
   gl.drawArrays(gl.TRIANGLES,0,model.count);
 }
@@ -7447,6 +7815,30 @@ const districtEvents = {
     ["Marina entrance buoy", "buoy", "#dd836d"],
     ["Gulls over the ferry ramp", "birds", "#ddd4c3"],
     ["Dock lights along the tidal steps", "lights", "#e6c790"]
+  ],
+  apartments: [
+    ["Someone waves from the balcony", "balconyWave", "#d99076"],
+    ["Neighbors catching up", "balconyChat", "#c6a4bc"],
+    ["Last load of laundry", "balconyLaundry", "#f2dbb1"],
+    ["Someone coming down the stairs", "stairWalker", "#c2915d"],
+    ["A smoke over the railing", "balconySmoke", "#9d9bb6"],
+    ["Windows coming on at dusk", "balconyLights", "#f6c585"],
+    ["Late-night balcony radio", "balconyRadio", "#9cb8a8"],
+    ["Swallows under the eaves", "birds", "#a7a2ad"],
+    ["Watering the balcony plants", "balconyPlants", "#a7b181"],
+    ["A kite above the apartments", "kite", "#da969b"]
+  ],
+  drydock: [
+    ["Welder tracing the hull seam", "dockWeld", "#ffba6e"],
+    ["Crew changing shifts", "dockCrew", "#9ca1bd"],
+    ["A spotter signals to the crane", "dockSignal", "#d29854"],
+    ["Chain hoist lifting a steel plate", "dockLift", "#ac8d74"],
+    ["Yard tug hauling a tool cart", "dockCart", "#9f9b68"],
+    ["Pressure vent on the staging", "dockSteam", "#bac4c5"],
+    ["Inspector's work lamp sweeps the hull", "dockLights", "#e9d197"],
+    ["Survey drone clears the service road", "drone", "#b6c9d3"],
+    ["Gulls circling outside the yard", "birds", "#dbd4c9"],
+    ["Loose inspection pennant", "dockFlag", "#c9846d"]
   ]
 };
 
@@ -7479,7 +7871,7 @@ function tunnelBaySide(distance,seed) {
 function eventFrame(frame,x,z,angle=0) {
   const position = point(frame,x,0,z);
   const s = Math.sin(angle), c = Math.cos(angle);
-  return {x:position[0],z:position[2],s:frame.s*c+frame.c*s,c:frame.c*c-frame.s*s};
+  return {x:position[0],y:position[1],z:position[2],s:frame.s*c+frame.c*s,c:frame.c*c-frame.s*s};
 }
 
 function eventBlock(mesh,frame,x0,x1,y0,y1,z0,z1,color,tile=MAT.paint,emit=0) {
@@ -7773,6 +8165,8 @@ function drawEventActor(mesh,course,event,time) {
   const tunnel = event.zone.kind==="tunnel";
   const spillway = event.zone.kind==="spillway";
   const frame = frameAt(course,event.distance);
+  if (event.zone.kind==="apartments" && drawApartmentEvent(mesh,course,event,time)) return;
+  if (event.zone.kind==="drydock" && drawDrydockEvent(mesh,course,event,time)) return;
   if (seaAnimals[type] || type==="kraken") seaLife(mesh,frame,type,color,time,waterSide);
   else if (waterCraft[type]) {
     const first=mesh.length;
@@ -7791,12 +8185,15 @@ function drawDistrictEvents(run,eye,u) {
   const start = Math.floor(Math.max(0,run.distance-eventLookbehind)/DISTRICT_SIZE);
   const end = Math.floor((run.distance+eventLookahead)/DISTRICT_SIZE);
   const mesh = [];
-  for(let section=start;section<=end;section++) for(let slot=0;slot<eventStations.length;slot++) {
-    const gap=section*DISTRICT_SIZE+eventStations[slot]-run.distance;
-    if(gap < -eventLookbehind || gap>eventLookahead) continue;
-    const event = eventAtStation(section,slot,run.seed);
-    if (!event) continue;
-    drawEventActor(mesh,run.course,event,districtEventAge(run,event));
+  for(let section=start;section<=end;section++) {
+    drawDistrictLandmarkActors(mesh,run,section);
+    for(let slot=0;slot<eventStations.length;slot++) {
+      const gap=section*DISTRICT_SIZE+eventStations[slot]-run.distance;
+      if(gap < -eventLookbehind || gap>eventLookahead) continue;
+      const event = eventAtStation(section,slot,run.seed);
+      if (!event) continue;
+      drawEventActor(mesh,run.course,event,districtEventAge(run,event));
+    }
   }
   if (!mesh.length) return;
   if (!districtEventBuffer) districtEventBuffer=bufferFor([],gl.DYNAMIC_DRAW);
@@ -7809,18 +8206,235 @@ function drawDistrictEvents(run,eye,u) {
 }
 
 
+function sceneryPerson(mesh,frame,height,coat,time,gesture) {
+  const lean = gesture==="weld" ? .24 : gesture==="smoke" ? .09 : .025*Math.sin(time*2);
+  const stride = gesture==="walk" ? .20*Math.sin(time*7.2) : 0;
+  const skin = gesture==="weld" ? "#b1c8c5" : "#d3a27b";
+  for (const side of [-1,1]) {
+    const z = stride*side;
+    eventBlock(mesh,frame,side*.145-.083,side*.145+.083,height+.04,height+.85,z-.11,z+.11,"#46414f");
+    eventBlock(mesh,frame,side*.145-.092,side*.145+.092,height,height+.10,z-.10,z+.18,"#322f39");
+  }
+  eventBlock(mesh,frame,-.255,.255,height+.77,height+1.33,-.14+lean,.15+lean,coat,MAT.enamel);
+  eventBlock(mesh,frame,-.139,.139,height+1.31,height+1.61,-.118+lean,.126+lean,skin,MAT.enamel);
+  eventBlock(mesh,frame,-.156,.156,height+1.54,height+1.67,-.147+lean,.142+lean,
+    gesture==="weld" ? "#466474" : "#45404c",MAT.enamel);
+  for (const side of [-1,1]) {
+    const wave = side===1 && (gesture==="wave" || gesture==="signal");
+    const reaching = ["weld","laundry","plants","radio"].includes(gesture);
+    const elbow = point(frame,side*.34,height+(wave ? 1.42 : 1.06),lean+(reaching ? .24 : .02));
+    const hand = point(frame,side*(wave ? .46+Math.sin(time*4.1)*.09 : .28),
+      height+(wave ? 1.90+Math.sin(time*4.1)*.09 : gesture==="smoke" && side===1 ? 1.46 : reaching ? 1.14 : .88),
+      lean+(reaching ? .57 : .16)+stride*side);
+    const shoulder = point(frame,side*.21,height+1.25,lean);
+    face(mesh,[shoulder,elbow,hand,[hand[0]+.08*frame.c,hand[1]+.07,hand[2]-.08*frame.s]],coat,MAT.enamel);
+    face(mesh,[hand,[hand[0]-.059*frame.c,hand[1]-.042,hand[2]+.059*frame.s],
+      [hand[0]+.06*frame.c,hand[1]+.045,hand[2]-.06*frame.s]],skin,MAT.enamel);
+  }
+}
+
+function hillsideCat(mesh,frame,height,time,index) {
+  const cat = eventFrame(frame,0,0,-1.83+.17*Math.sin(time*1.2+index));
+  const ginger = "#edaa70", facePaint = "#f8db9e";
+  eventShell(mesh,cat,[[-.54,.10,.078,height+.29],[-.34,.22,.26,height+.31],
+    [.07,.18,.24,height+.32],[.38,.10,.12,height+.41]],ginger);
+  eventShell(mesh,cat,[[.20,.09,.11,height+.48],[.40,.184,.194,height+.58],
+    [.58,.14,.135,height+.56],[.65,.075,.065,height+.51]],facePaint);
+  for (const side of [-1,1]) {
+    face(mesh,[point(cat,side*.075,height+.67,.47),point(cat,side*.19,height+.69,.41),
+      point(cat,side*.181,height+.94,.44)],ginger,MAT.enamel);
+    eventBlock(mesh,cat,side*.11-.065,side*.11+.065,height+.01,height+.16,.27,.51,facePaint);
+    eventBlock(mesh,cat,side*.094-.026,side*.094+.026,height+.574,height+.613,.571,.605,"#9ed793",MAT.solid,.57);
+  }
+  const wag = Math.sin(time*2.25+index)*.23;
+  const bend = point(cat,wag*.6,height+.61,-.67), underside = point(cat,wag*.6-.09,height+.53,-.67);
+  face(mesh,[point(cat,-.073,height+.34,-.40),point(cat,.026,height+.37,-.4),bend,underside],ginger,MAT.enamel);
+  face(mesh,[bend,point(cat,wag,height+.82,-1.01),point(cat,wag-.096,height+.75,-1.01),underside],ginger,MAT.enamel);
+}
+
+function balconyCloth(mesh,frame,y,color,time) {
+  for (let i=0;i<4;i++) {
+    const z = -.58+i*.31;
+    const curl = Math.sin(time*2.9+i*.8)*.18;
+    face(mesh,[point(frame,-.10,y+1.42,z),point(frame,-.10,y+1.42,z+.31),
+      point(frame,-.28+curl,y+.46,z+.33),point(frame,-.27+curl,y+.50,z)],color,MAT.enamel,
+      {lights:[1,.99,.73,.83]});
+  }
+}
+
+function drawApartmentEvent(mesh,course,event,time) {
+  const [,type,color] = event.choice;
+  const local = event.distance%DISTRICT_SIZE, origin = event.distance-local;
+  if (type==="birds" || type==="kite") {
+    flyPast(mesh,frameAt(course,event.distance),type,color,time,-1,false);
+    return true;
+  }
+  if (type==="stairWalker") {
+    const stair = frameAt(course,origin+(local<160 ? 104 : 256));
+    const progress = 1-smooth(0,6.8,time);
+    sceneryPerson(mesh,eventFrame(stair,7.85+4.14*progress,-.99,-Math.PI/2),
+      hillsideFloor(0)+Math.min(8,Math.floor(progress*8)+1)*2.9/8,color,time,"walk");
+    return true;
+  }
+  const station = local<160 ? 92 : 224;
+  const balcony = hillsideResidentBalcony(station);
+  const f = frameAt(course,origin+station);
+  const y = balcony.height;
+  const z = station===224 ? -2.1 : -.5;
+  const resident = eventFrame(f,balcony.x,z,-1.76);
+  if (type==="balconyLights") {
+    for (const [index,offset] of [-5.08,-.64,3.68].entries()) {
+      const lit = smooth(.1+index*.5,.75+index*.5,time);
+      plane(mesh,eventFrame(f,0,offset-.46),eventFrame(f,0,offset+.43),8.27,y+.43,y+2.04,
+        color,MAT.glass,{alpha:.70,emit:.21+lit*.61});
+    }
+    return true;
+  }
+  const gesture = type.slice(7).toLowerCase();
+  sceneryPerson(mesh,resident,y,color,time,gesture);
+  if (type==="balconyChat") {
+    sceneryPerson(mesh,eventFrame(f,balcony.x+.55,z-1.15,-.43),y,"#a9b5a2",time+.8,"wave");
+  } else if (type==="balconyLaundry") {
+    balconyCloth(mesh,eventFrame(f,6.42,z+.58),y,color,time);
+  } else if (type==="balconyPlants") {
+    eventBlock(mesh,f,6.37,6.86,y+.89,y+1.08,z+.16,z+1.02,"#906b57",MAT.enamel);
+    for (const offset of [.24,.49,.75]) {
+      face(mesh,[point(f,6.44,y+1.06,z+offset-.11),point(f,6.31,y+1.42,z+offset),
+        point(f,6.55,y+1.06,z+offset+.16)],"#91a46d",MAT.enamel);
+    }
+  } else if (type==="balconySmoke") {
+    for (let i=0;i<4;i++) {
+      const age=(time*.74+hash(i*20+41))%1;
+      const puff=eventFrame(f,6.48-age*.84,z+age*.55);
+      cross(mesh,puff,-.06-age*.16,.06+age*.16,y+1.48+age*.86,y+1.61+age*.97,"#a99a9e",MAT.solid,
+        {alpha:(1-age)*.64});
+    }
+  } else if (type==="balconyRadio") {
+    eventBlock(mesh,f,6.39,6.70,y+.94,y+1.20,z+.28,z+.84,"#454650",MAT.enamel);
+    cross(mesh,eventFrame(f,0,z+.265),6.39,6.68,y+1.03,y+1.09,"#db946d",MAT.solid,
+      {emit:.2+.5*Math.max(0,Math.sin(time*4.2))});
+  }
+  return true;
+}
+
+function drydockWeld(mesh,frame,y,time,phase=0) {
+  const cycle = (time+phase)%3.4;
+  if (cycle>1.85) return;
+  const source = y+1.10, pulse = .68+.29*Math.sin(time*41);
+  const flare = eventFrame(frame,0,-.07);
+  face(mesh,[point(flare,-.32,source),point(flare,0,source+.25),point(flare,.32,source),point(flare,0,source-.25)],
+    "#dbf6f5",MAT.solid,{emit:pulse});
+  plane(mesh,frame,eventFrame(frame,0,.33),0,source-.17,source+.18,"#e9f6db",MAT.solid,{emit:.93});
+  for (let i=0;i<19;i++) {
+    const delay=i*.025;
+    if (cycle<delay) continue;
+    const age=(cycle-delay)%.69;
+    const spread=hash(i*53+11), angle=hash(i*19+22)*Math.PI*2;
+    const x=(.53+spread*2.4)*age, z=Math.cos(angle)*age*(.88+spread*2.9);
+    const y=source+Math.sin(angle)*age*1.9-5.4*age*age;
+    const span=(.083+spread*.09)*(1-age/.75);
+    face(mesh,[point(frame,x,y,z),point(frame,x-span,y+span*3.8,z+.06),
+      point(frame,x+span,y,z+span)],i%3 ? "#ffbc69" : "#f9e8ad",MAT.solid,{emit:.83});
+  }
+}
+
+function drawDrydockEvent(mesh,course,event,time) {
+  const [,type,color] = event.choice;
+  const origin = Math.floor(event.distance/DISTRICT_SIZE)*DISTRICT_SIZE;
+  const early = event.distance-origin<160;
+  const f = frameAt(course,event.distance);
+  if (type==="birds" || type==="drone") {
+    flyPast(mesh,f,type,color,time,1,false);
+    return true;
+  }
+  const station = frameAt(course,origin+(early ? 112 : 224));
+  const deck = 7.8;
+  const worker = eventFrame(station,-8.8,0,-1.49);
+  const yard = eventFrame(f,early ? 10.1 : -9.4,-2+eventTravel(time,2.2,7));
+  if (type==="dockWeld") {
+    sceneryPerson(mesh,worker,deck,"#92949b",time,"weld");
+    drydockWeld(mesh,eventFrame(station,-8.65,0),deck,time,.35);
+  } else if (type==="dockSignal" || type==="dockCrew") {
+    sceneryPerson(mesh,eventFrame(station,-8.8,-1.1+.39*Math.sin(time*.9),1.53),deck,color,time,
+      type==="dockSignal" ? "signal" : "walk");
+    if (type==="dockCrew") sceneryPerson(mesh,eventFrame(station,-8.82,1.87,1.9),deck,"#d1a272",time+.84,"walk");
+  } else if (type==="dockLift") {
+    const hoist=eventFrame(station,-11.1,-2+Math.sin(time*.8)*.63);
+    const height=deck+2+2.6*smooth(0,6,time);
+    eventBlock(mesh,hoist,-.90,.90,height,height+.72,-1.10,1.10,color,MAT.steel);
+    for (const offset of [-.68,.68]) eventBlock(mesh,hoist,offset-.037,offset+.037,height+.72,16,-.08,.08,"#b5a491",MAT.steel);
+  } else if (type==="dockCart") {
+    eventBlock(mesh,yard,-.74,.74,.18,.69,-1.33,1.18,color,MAT.steel);
+    eventBlock(mesh,yard,-.66,.66,.65,1.38,-.98,.29,"#656071",MAT.enamel);
+    cross(mesh,eventFrame(yard,0,-1.34),-.53,.53,.36,.57,"#edba7b",MAT.solid,{emit:.70});
+    for (const x of [-.73,.73]) for (const z of [-.83,.78]) {
+      eventBlock(mesh,yard,x-.14,x+.14,.02,.43,z-.26,z+.26,"#46414d",MAT.rust);
+    }
+  } else if (type==="dockSteam") {
+    for (let i=0;i<9;i++) {
+      const age=(time*.48+hash(i*37+6))%1;
+      const vapor=eventFrame(station,-8.6+age*.81,2.2+age*.50);
+      const span=.2+age*.62, y=deck+age*3.7;
+      cross(mesh,vapor,-span,span,y,y+span,color,MAT.solid,{alpha:Math.sin(age*Math.PI)*.61});
+    }
+  } else if (type==="dockLights") {
+    const aim=eventFrame(station,-8.51,1.30,.47*Math.sin(time*1.5));
+    eventBlock(mesh,aim,-.18,.18,deck+.72,deck+1.12,-.17,.17,"#696675",MAT.steel);
+    cross(mesh,eventFrame(aim,0,-.183),-.13,.13,deck+.81,deck+1.06,color,MAT.solid,{emit:.87});
+    cross(mesh,eventFrame(aim,0,-.53),-.38,.38,deck+.65,deck+1.25,color,MAT.solid,{alpha:.30,emit:.29});
+  } else if (type==="dockFlag") {
+    const pole=eventFrame(station,-8.4,2.7);
+    eventBlock(mesh,pole,-.038,.038,deck,deck+2.8,-.04,.04,"#9e958c",MAT.steel);
+    const tuck=Math.sin(time*2.8)*.37;
+    face(mesh,[point(pole,0,deck+2.71),point(pole,tuck,deck+2.45,-1.33),
+      point(pole,0,deck+2.11)],color,MAT.enamel);
+  }
+  return true;
+}
+
+function drawDistrictLandmarkActors(mesh,run,section) {
+  const origin = section*DISTRICT_SIZE;
+  const {kind} = districtAt(origin,run.seed);
+  if (kind==="apartments") {
+    for (const [index,{station,x,height}] of hillsideCatBalconies.entries()) {
+      const gap = origin+station-run.distance;
+      if (gap< -11 || gap>82) continue;
+      hillsideCat(mesh,eventFrame(frameAt(run.course,origin+station),x,0),height,run.time,index);
+    }
+  } else if (kind==="drydock") {
+    const gap = origin+124-run.distance;
+    if (gap< -12 || gap>106) return;
+    const station = frameAt(run.course,origin+124);
+    sceneryPerson(mesh,eventFrame(station,-8.8,0,-1.50),7.8,"#b5a272",run.time,"weld");
+    drydockWeld(mesh,eventFrame(station,-7.50,0),7.8,run.time,run.seed%17*.17);
+    const hull = frameAt(run.course,origin+136);
+    drydockWeld(mesh,eventFrame(hull,-9.65,-8.2),11.16,run.time,1.6+run.seed%17*.17);
+  }
+}
+
+
 const ROAD_TILE = 4;
 const CHUNK = 32;
 const SKYLINE = 256;
 const openingGates = new Map([[28,MAT.start],[336,MAT.port],[638,MAT.freight],[748,MAT.water]]);
+const sceneryCourseSeeds = new WeakMap();
+
+function hillsideElevation(local) {
+  return -5.1*smooth(0,224,local)*(1-smooth(232,DISTRICT_SIZE,local));
+}
 
 function frameAt(course, d) {
   const sample = trackAt(course, d);
-  return { ...sample, s: Math.sin(sample.heading), c: Math.cos(sample.heading) };
+  const seed = sceneryCourseSeeds.get(course);
+  const hillside = seed !== undefined && districtAt(d,seed).kind === "apartments";
+  const local = d%DISTRICT_SIZE;
+  const y = hillside ? hillsideElevation(local) : 0;
+  const grade = hillside ? (hillsideElevation(local+1)-hillsideElevation(local-1))*.5 : 0;
+  return { ...sample, y, grade, s: Math.sin(sample.heading), c: Math.cos(sample.heading) };
 }
 
 function point(f, x, y, z = 0) {
-  return [f.x + x*f.c + z*f.s, y, f.z - x*f.s + z*f.c];
+  return [f.x + x*f.c + z*f.s, y+(f.y ?? 0), f.z - x*f.s + z*f.c];
 }
 
 function ground(mesh,a,b,x1,x2,y,color,tile, options) {
@@ -7853,7 +8467,7 @@ function roofed(d,seed=0) {
   const station = d % 960;
   const district=d%DISTRICT_SIZE;
   const {kind}=districtAt(d,seed);
-  if (kind==="spillway") return false;
+  if (kind==="spillway" || kind==="apartments" || kind==="drydock") return false;
   return (kind==="tunnel" && district>=18 && district<=285) ||
     (station >= 640 && station <= 691) || (d > 960 && station >= 28 && station <= 68);
 }
@@ -7902,6 +8516,10 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
     }
     if (zone.kind==="spillway" && side===-1) {
       spillwayDeck(mesh,course,d,a,b);
+      continue;
+    }
+    if (side===-1 && drydockRoadOpening(d,zone)) {
+      drydockRoadParapet(mesh,course,d,a,b,zone);
       continue;
     }
     if (zone.shore?.side===side && !inside) {
@@ -8010,8 +8628,9 @@ function lampsAndSigns(mesh,course,d,a,zone,seed) {
   const side = streetLampSide(d,seed);
   if (side) {
     const shore = zone.shore?.side===side && !roofed(d+2,seed);
+    const dock = side===-1 && drydockRoadOpening(d,zone);
     let foot = 3.72;
-    if (shore) {
+    if (shore || dock) {
       const front = frameAt(course,d-.25), back = frameAt(course,d+.42);
       block(mesh,front,back,side*5.36,side*5.94,-.19,.92,"#687783",MAT.concrete);
       block(mesh,frameAt(course,d-.094),frameAt(course,d+.25),side*5.45,side*5.79,.89,1.07,"#525d69",MAT.steel);
@@ -8094,6 +8713,7 @@ function rebuildGarageCar(index) {
 }
 
 function streamWorld(course,distance,adRotation) {
+  sceneryCourseSeeds.set(course,adRotation);
   const first = Math.max(trackStart,Math.floor((distance - 36) / CHUNK)*CHUNK);
   const last = Math.floor((distance + SKYLINE) / CHUNK)*CHUNK;
   extendTrack(course,last + CHUNK + 30);
@@ -8112,12 +8732,12 @@ function streamWorld(course,distance,adRotation) {
 function drawEffects(car, cam, eye, run, time, preview, wet, glow) {
   const mesh = [];
   const opacity = run.wreck ? .26 : .44;
-  ground(mesh,{...car,x:car.x-car.s*2.27,z:car.z-car.c*2.27},
-    {...car,x:car.x+car.s*2.28,z:car.z+car.c*2.28},-1.06,1.06,.033,"#18131e",MAT.solid,{alpha:opacity});
+  ground(mesh,{...car,x:car.x-car.s*2.27,y:car.y-car.alongGrade*2.27,z:car.z-car.c*2.27},
+    {...car,x:car.x+car.s*2.28,y:car.y+car.alongGrade*2.28,z:car.z+car.c*2.28},-1.06,1.06,.033,"#18131e",MAT.solid,{alpha:opacity});
   drawUnderglow(mesh,car,glow,wet);
   const reduced = motionReduced();
   if (wet && !reduced) {
-    const rain = { x:eye[0], z:eye[2], ...cam };
+    const rain = { x:eye[0], y:eye[1]-2.54, z:eye[2], ...cam };
     for (let i = 0; i < 47; i++) {
       const phase = (time*(.62+hash(i*9)*.73)+hash(i*15+2))%1;
       const z = 3.7+hash(i*52)*27;
@@ -8190,7 +8810,7 @@ function drawWorld(run, carIndex, preview, time) {
     turn = run.heading;
     aim = run.travelHeading+run.yaw*.40;
     eye = dockChaseEye(run,aim,portrait);
-    car = {x:run.x,z:run.z,s:Math.sin(turn),c:Math.cos(turn)};
+    car = {x:run.x,y:0,z:run.z,s:Math.sin(turn),c:Math.cos(turn),alongGrade:0,gradeX:0,gradeZ:0};
     wet = false;
     weather = .45;
   } else {
@@ -8201,7 +8821,8 @@ function drawWorld(run, carIndex, preview, time) {
     const route = frameAt(course,distance);
     const vehicle = point(route,lateral,0);
     turn = route.heading + (preview ? -.32 : run.yaw);
-    car = {x:vehicle[0],z:vehicle[2],s:Math.sin(turn),c:Math.cos(turn)};
+    car = {x:vehicle[0],y:vehicle[1],z:vehicle[2],s:Math.sin(turn),c:Math.cos(turn),
+      alongGrade:route.grade*Math.cos(turn-route.heading),gradeX:route.grade*route.s,gradeZ:route.grade*route.c};
     const focus = frameAt(course,distance+(preview ? 2 : 6));
     aim = focus.heading + (preview ? -.145 : run.yaw*.085);
     const follow = frameAt(course,distance-(preview&&!portrait ? 7.7 : 8.9));
@@ -8244,6 +8865,7 @@ function drawWorld(run, carIndex, preview, time) {
   gl.uniform1f(u.uJitter,reduced ? .05 : settings.displayQuality === "sharp" ? .33 : .74);
   gl.uniform3f(u.uObject,0,0,0);
   gl.uniform2f(u.uTurn,1,0);
+  gl.uniform2f(u.uGrade,0,0);
   gl.uniform3f(u.uCar,car.x-eye[0],0,car.z-eye[2]);
   gl.uniform2f(u.uCarTurn,car.c,car.s);
   gl.uniform3fv(u.uFog,practice ? [.30,.28,.34] : wet ? [.22,.27,.33] : [.38,.28,.30]);
@@ -8270,11 +8892,13 @@ function drawWorld(run, carIndex, preview, time) {
   }
   gl.uniform3f(u.uObject,0,0,0);
   gl.uniform2f(u.uTurn,1,0);
+  gl.uniform2f(u.uGrade,0,0);
   const glowOption = cosmeticChoice("glow",garageLoadouts[carIndex].glow);
   const glow = underglowColor(glowOption,preview ? 0 : run.distance,preview ? .5 : run.slip,wet);
   drawEffects(car,cam,eye,run,time,preview,wet,glow);
-  gl.uniform3f(u.uObject,car.x-eye[0],.02,car.z-eye[2]);
+  gl.uniform3f(u.uObject,car.x-eye[0],car.y+.02,car.z-eye[2]);
   gl.uniform2f(u.uTurn,car.c,car.s);
+  gl.uniform2f(u.uGrade,car.gradeX,car.gradeZ);
   const coupe = coupes[carIndex];
   useMesh(coupe);
   gl.drawArrays(gl.TRIANGLES,0,coupe.count);
