@@ -3695,7 +3695,7 @@ const MAT = {
   solid: 0, asphalt: 1, wet: 2, concrete: 3, steel: 4, hazard: 5, grating: 6, rust: 7, glass: 8,
   tire: 9, enamel: 10, windows: 11, poster: 14, paint: 15, brick: 16,
   port: 17, water: 18, freight: 19, start: 21, plateA: 22, plateB: 23, signal: 24,
-  patrol:25, cargo:26, market:27, tunnel:28, quay:29
+  patrol:25, cargo:26, market:27, tunnel:28, quay:29, cascade:30
 };
 let graphics = null;
 let width = 0;
@@ -3805,6 +3805,23 @@ function textureAtlas() {
       cx.fillText(bottom, 32, 47, 57);
     });
   }
+  labelTile(MAT.cascade,ctx=>{
+    ctx.fillStyle="#578993";
+    ctx.fillRect(0,0,64,64);
+    for (let x=0;x<64;x++) {
+      const streak=hash(x*29+39);
+      if (streak>.25) {
+        ctx.fillStyle=streak>.86 ? "#8fb1b2" : streak>.61 ? "#719aa0" : "#497b84";
+        ctx.fillRect(x,0,1,64);
+      }
+    }
+    for (let i=0;i<72;i++) {
+      const x=Math.floor(hash(i*11+3)*64), y=Math.floor(hash(i*5+42)*64), span=4+Math.floor(hash(i*9+2)*23);
+      ctx.fillStyle=i%6===0 ? "#c1d5d2" : "#98bbc0";
+      ctx.fillRect(x,y,i%7===0 ? 2 : 1,span);
+      if (y+span>64) ctx.fillRect(x,0,i%7===0 ? 2 : 1,y+span-64);
+    }
+  });
   paintGraffitiAtlas(cx,labelTile);
   paintDistrictSigns(labelTile);
   return atlas;
@@ -3862,7 +3879,7 @@ uniform vec2 uCarTurn;
 uniform vec3 uFog;
 uniform vec2 uFogRange;
 uniform float uTime;
-uniform float uBeaconPulse;
+uniform float uSceneryMotion;
 varying vec2 vUV;
 varying vec3 vAffine;
 varying vec4 vColor;
@@ -3877,6 +3894,7 @@ void main() {
   if (billboard) {
     paint = texture2D(uBillboards,vUV);
   } else {
+    if (abs(tile - ${MAT.cascade.toFixed(1)}) < .5) uv.y -= uTime * .625 * uSceneryMotion;
     vec2 home = vec2(mod(tile, 16.0), floor(tile / 16.0)) * 64.0;
     vec2 texel = floor(fract(uv) * 62.0) + 1.0;
     paint = texture2D(uAtlas,(home + texel + .5)/1024.0);
@@ -3899,7 +3917,7 @@ void main() {
   if (vMaterial.z < 0.0) {
     float cycle = fract(uTime / 3.2 - vMaterial.z);
     float pulse = smoothstep(.01,.07,cycle) * (1.0 - smoothstep(.12,.29,cycle));
-    color *= .55 + pulse * uBeaconPulse * .62;
+    color *= .55 + pulse * uSceneryMotion * .62;
   } else {
     color += vMaterial.z * color * .54;
   }
@@ -3955,7 +3973,7 @@ function initGraphics() {
   if (!gl) return null;
   try {
     const scene = program(sceneVertex, sceneFragment, ["aPosition", "aUV", "aColor", "aMaterial"],
-      ["uEye","uHeading","uScale","uCenter","uPixels","uJitter","uObject","uTurn","uAtlas","uBillboards","uCar","uCarTurn","uFog","uFogRange","uTime","uBeaconPulse"]);
+      ["uEye","uHeading","uScale","uCenter","uPixels","uJitter","uObject","uTurn","uAtlas","uBillboards","uCar","uCarTurn","uFog","uFogRange","uTime","uSceneryMotion"]);
     const sky = program(skyVertex, skyFragment, ["aPoint"], ["uHorizon", "uWeather"]);
     const skyBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
@@ -4107,7 +4125,7 @@ const routeAdditions = [
   {kind:"construction", sign:["WORKS","JUNCTION"], wall:"#947e69", stripe:"#bd8651", coping:"#8f7766", material:MAT.concrete, atmosphere:.28, lamp:"#ffca79", road:"#575054"},
   {kind:"airport", sign:["CARGO","AIRFIELD"], wall:"#74848d", stripe:"#566d9f", coping:"#8c9c9e", material:MAT.concrete, atmosphere:.62, lamp:"#c7d9ef", road:"#4a535f"},
   {kind:"stadium", sign:["STADIUM","RING"], wall:"#7c7c85", stripe:"#825962", coping:"#92929a", material:MAT.concrete, atmosphere:.36, lamp:"#eaf0de", road:"#55515d"},
-  {kind:"spillway", sign:["FLOOD","SPILLWAY"], wall:"#719091", stripe:"#528a86", coping:"#8bb0a7", material:MAT.concrete, atmosphere:.80, lamp:"#a7f1df", road:"#445961", shore:{side:-1,water:"#2c555b",reflection:"#527d7e",parapet:"#7da89e"}},
+  {kind:"spillway", sign:["FLOOD","SPILLWAY"], wall:"#719091", stripe:"#528a86", coping:"#8bb0a7", material:MAT.concrete, atmosphere:.80, lamp:"#a7f1df", road:"#445961", shore:{side:-1}},
   {kind:"coast", sign:["CLIFF","COAST"], wall:"#958278", stripe:"#8d6c61", coping:"#b19a83", material:MAT.concrete, atmosphere:.22, lamp:"#eccda0", road:"#555760", shore:{side:-1,water:"#344965",reflection:"#66808c",parapet:"#75838c"}},
   {kind:"shrine", sign:["HILLSIDE","SHRINE"], wall:"#87756c", stripe:"#9b463e", coping:"#80716c", material:MAT.brick, atmosphere:.28, lamp:"#ffd29c", road:"#514952"},
   {kind:"substation", sign:["GRID","SUBSTATION"], wall:"#7b7e88", stripe:"#655c84", coping:"#9197a3", material:MAT.steel, atmosphere:.54, lamp:"#c2d2f0", road:"#494d5e"},
@@ -4534,32 +4552,92 @@ function drawSubstation(mesh,course,d,a,side,local) {
   }
 }
 
-function drawSpillway(mesh,course,d,a,side,local) {
-  const end = frameAt(course,d+4);
-  plane(mesh,a,end,-23.8,.1,5.4,"#769194",MAT.concrete);
-  ground(mesh,a,end,-25.7,-23.8,5.4,"#829696",MAT.concrete);
-  if (local%68!==20) return;
-  const bank = frameAt(course,d+4.3), lip = frameAt(course,d+6.7);
-  block(mesh,bank,lip,-24.1,-6.38,0,6.15,"#7b878b",MAT.concrete);
-  ground(mesh,bank,lip,-24.2,-6.27,6.19,"#777b86",MAT.grating);
-  for (const x of [-22.2,-16.95,-11.65,-6.65]) {
-    block(mesh,a,lip,x-.29,x+.29,0,7.16,"#a28e85",MAT.concrete);
-    block(mesh,bank,lip,x-.32,x+.32,6.89,7.31,"#c59d75",MAT.steel);
+const spillwayPoolLevel = -7.4;
+const spillwayDamStation = 120;
+
+function spillwayDeck(mesh,course,d,a,b) {
+  block(mesh,a,b,-6.02,-5.16,-.78,.04,"#707980",MAT.concrete);
+  block(mesh,a,b,-5.58,-5.18,.015,.27,"#8c9995",MAT.concrete);
+  for (const y of [.58,1.09]) block(mesh,a,b,-5.52,-5.41,y,y+.084,"#92aaa8",MAT.steel);
+  const postEnd=frameAt(course,d+.12);
+  block(mesh,a,postEnd,-5.56,-5.38,.22,1.20,"#637b81",MAT.steel);
+  if (d%20===4) {
+    const end=frameAt(course,d+1.22);
+    block(mesh,a,end,-6.01,-5.47,spillwayPoolLevel-.25,-.69,"#505f68",MAT.concrete);
+    block(mesh,a,end,-6.14,-5.40,-1.13,-.56,"#65777d",MAT.concrete);
   }
-  for (const x of [-22.0,-16.7,-11.3]) {
-    const plunge = frameAt(course,d+1.6);
-    const y = 4.37+hash(x+d)*.57;
-    face(mesh,[point(plunge,x,.04),point(plunge,x+4.44,.04),
-      point(bank,x+4.13,y),point(bank,x+.16,y)],"#5bafb4",MAT.wet,
-    {uv:[[0,0],[4,0],[4,2],[0,2]],emit:.40});
-    for (const offset of [.33,1.38,2.1,3.39,3.92]) {
-      face(mesh,[point(plunge,x+offset-.13,.12),point(plunge,x+offset+.13,.12),
-        point(bank,x+offset,y-.11)],"#b6dfd4",MAT.solid,{emit:.39});
+}
+
+function spillwayDam(mesh,a,d) {
+  const foot = spillwayPoolLevel;
+  const left = -45, right = -9.5;
+  // Turn the far end away from the road so the full drop reads on a narrow chase camera.
+  const angle=.37, sin=Math.sin(angle), cos=Math.cos(angle);
+  const s=a.s*cos+a.c*sin, c=a.c*cos-a.s*sin;
+  const edge=point(a,right,0);
+  const dam={x:edge[0]-right*c,z:edge[2]+right*s,s,c};
+  const faceAt = (x,y,z) => point(dam,x,y,z);
+  const slice = z => ({...dam,x:dam.x+z*s,z:dam.z+z*c});
+  const profile = [[foot,-10.1],[-2.1,-5.1],[5.4,-2.0],[12.9,-1.10],[15.7,-.91]];
+  for (let i=1;i<profile.length;i++) {
+    const [low,z0]=profile[i-1], [high,z1]=profile[i];
+    face(mesh,[faceAt(left,low,z0),faceAt(right,low,z0),faceAt(right,high,z1),faceAt(left,high,z1)],
+      ["#596973","#667984","#758691","#94a3a7"][i-1],MAT.concrete,{uv:[[0,1],[6,1],[6,0],[0,0]]});
+    face(mesh,[faceAt(right,low,z0),faceAt(right,low,7),faceAt(right,high,7),faceAt(right,high,z1)],
+      "#596874",MAT.concrete,{uv:[[0,1],[2,1],[2,0],[0,0]]});
+    if (i<profile.length-1) {
+      cross(mesh,slice(z1-.13),left,right,high-.12,high+.02,"#566873",MAT.steel);
     }
-    ground(mesh,a,plunge,x+.03,x+4.4,.045,"#89cbcd",MAT.wet,{emit:.20});
   }
-  block(mesh,bank,frameAt(course,d+12),7.4,11.8,0,6.9,"#858b8e",MAT.concrete);
-  cross(mesh,frameAt(course,d+4.25),7.75,11.55,4.85,5.92,"#a6c0b9",MAT.windows,{emit:.29});
+  // The crest and maintenance walk tie the chute into the dam and give it a human scale.
+  const upstream=slice(6.9);
+  block(mesh,slice(-1.14),upstream,left-.15,right+.14,15.42,16.0,"#849398",MAT.concrete);
+  block(mesh,slice(-1.24),slice(-1.12),left,right,16.53,16.64,"#9ea6a3",MAT.steel);
+  for (let x=left+1;x<right;x+=3.1) block(mesh,slice(-1.29),slice(-1.12),x-.065,x+.065,15.96,16.67,"#687a81",MAT.steel);
+  for (const x of [-41.3,-34.0,-11.1]) {
+    const trim="#687b82";
+    for (let i=1;i<profile.length;i++) {
+      const [low,z0]=profile[i-1], [high,z1]=profile[i];
+      const offset=1.23-i*.17;
+      face(mesh,[faceAt(x-.41,low,z0-offset),faceAt(x+.41,low,z0-offset),
+        faceAt(x+.32,high,z1-offset),faceAt(x-.32,high,z1-offset)],"#899496",MAT.concrete);
+      face(mesh,[faceAt(x+.41,low,z0-offset),faceAt(x+.41,low,z0+.08),
+        faceAt(x+.32,high,z1+.04),faceAt(x+.32,high,z1-offset)],trim,MAT.concrete);
+    }
+  }
+  block(mesh,slice(.2),slice(4.05),-11.73,-9.79,15.99,19.13,"#7e8f91",MAT.concrete);
+  cross(mesh,slice(.18),-11.41,-10.22,16.47,17.83,"#647278",MAT.steel);
+  cross(mesh,slice(.16),-11.5,-10.03,18.05,18.69,"#a0c5b9",MAT.windows,{emit:.21});
+  block(mesh,slice(-2.0),slice(-1.11),-31.9,-12.45,12.93,13.49,"#78898c",MAT.steel);
+
+  // A single broad sheet runs down the battered dam face and flares into its stilling basin.
+  const chute = [[foot+.03,-10.6,-33.4,-11.28,3.60],[-3,-6.34,-32.2,-11.63,2.68],
+    [4.95,-2.76,-31.64,-12.12,1.36],[13.19,-2.07,-31.43,-12.52,0]];
+  for (let i=1;i<chute.length;i++) {
+    const [y0,z0,x0,r0,v0]=chute[i-1], [y1,z1,x1,r1,v1]=chute[i];
+    face(mesh,[faceAt(x0,y0,z0),faceAt(r0,y0,z0),faceAt(r1,y1,z1),faceAt(x1,y1,z1)],"#a4cbd1",MAT.cascade,
+      {uv:[[0,v0],[2.35,v0],[2.35,v1],[0,v1]],lights:[1.25,1.09,.91,1.16],emit:.13});
+  }
+  for (let i=0;i<23;i++) {
+    const x=-34+hash(d+i*43)*23, z=-10.91-hash(d+i*29)*8.1, width=.55+hash(d+i*57)*1.2;
+    face(mesh,[faceAt(x-width,foot+.058,z-.44),faceAt(x+width,foot+.057,z-.16),faceAt(x+.2,foot+.057,z+.52)],
+      i%4 ? "#9cbfc0" : "#cde0d8",MAT.enamel,{emit:.20});
+  }
+}
+
+function drawSpillway(mesh,course,d,a,side,local) {
+  const b = frameAt(course,d+4);
+  const foot = spillwayPoolLevel;
+  const bank = x => 6.2+Math.sin(x*.052)*2.35+Math.sin(x*.117)*1.15;
+  ground(mesh,a,b,-55,-5.51,foot,"#386568",MAT.wet,{receive:.20});
+  for (let i=0;i<3;i++) {
+    const x=-13-i*9.4-hash(d+i*93)*5.3;
+    ground(mesh,a,frameAt(course,d+1.25+hash(d+i*31)*2),x-.15,x+.22,foot+.026,"#6d999b",MAT.enamel,{emit:.13});
+  }
+  face(mesh,[point(a,-47,foot),point(b,-47,foot),point(b,-52,bank(local+4)),point(a,-52,bank(local))],
+    "#647579",MAT.concrete,{lights:[.7,.75,.91,1.08]});
+  if (local===0 || local===324) block(mesh,a,b,-47,-6.01,foot-.12,.25,"#667b80",MAT.concrete);
+  if (local===spillwayDamStation) spillwayDam(mesh,a,d);
 }
 
 const industrialDistricts = {
@@ -7334,7 +7412,7 @@ const districtEvents = {
     ["Concession stand steam", "steam", "#d0b8b2"]
   ],
   spillway: [
-    ["Weir opening on the lower basin", "waterfall", "#9ecfe1"],
+    ["Foam surge in the lower basin", "waterfall", "#9ecfe1"],
     ["Surface spray behind the truss", "steam", "#9fc7d3"],
     ["Gauge buoy in the tailrace", "buoy", "#e0a76e"],
     ["Survey skiff on the basin", "boat", "#93baaf"],
@@ -7536,9 +7614,9 @@ function seaLife(mesh,frame,type,color,time,side) {
   }
 }
 
-function vesselEvent(mesh,frame,type,color,time,side) {
+function vesselEvent(mesh,frame,type,color,time,side,offset=14) {
   const {width,length,cabin,speed} = waterCraft[type];
-  const f = eventFrame(frame,side*14,speed ? -3.75+eventTravel(time,speed,18) : 0,side*.20);
+  const f = eventFrame(frame,side*offset,speed ? -3.75+eventTravel(time,speed,18) : 0,side*.20);
   const y = -.06+Math.sin(time*1.38)*.09;
   eventShell(mesh,f,[[-length*.49,width*.63,.29,y],[-length*.32,width,.49,y],
     [length*.26,width,.49,y],[length*.50,.09,.23,y+.13]],color,0,MAT.steel);
@@ -7699,13 +7777,32 @@ function processEvent(mesh,frame,type,color,time,side,tunnel) {
   }
 }
 
+function spillwaySpray(mesh,frame,type,color,time) {
+  for (let i=0;i<18;i++) {
+    const age=(time*.54+hash(i*39+13))%1;
+    const fade=Math.sin(age*Math.PI);
+    const x=-21-hash(i*71+1)*9, z=7-age*13+hash(i*53+4)*5;
+    const y=spillwayPoolLevel+(type==="steam" ? .15+fade*(2.1+hash(i*13)*1.8) : .062);
+    const span=(.48+hash(i*7+5)*.78)*fade;
+    const tip=type==="steam" ? span*.75 : 0;
+    face(mesh,[point(frame,x-span,y,z-.7),point(frame,x+span,y,z-.21),point(frame,x+.1,y+tip,z+1.0)],
+      color,MAT.enamel,{lights:[.71,.88,1.06],emit:.12});
+  }
+}
+
 function drawEventActor(mesh,course,event,time) {
   const [,type,color]=event.choice;
   const waterSide = event.zone.shore?.side || event.side;
   const tunnel = event.zone.kind==="tunnel";
+  const spillway = event.zone.kind==="spillway";
   const frame = frameAt(course,event.distance);
   if (seaAnimals[type] || type==="kraken") seaLife(mesh,frame,type,color,time,waterSide);
-  else if (waterCraft[type]) vesselEvent(mesh,frame,type,color,time,waterSide);
+  else if (waterCraft[type]) {
+    const first=mesh.length;
+    vesselEvent(mesh,frame,type,color,time,waterSide,spillway ? 23 : 14);
+    if (spillway) for (let i=first+1;i<mesh.length;i+=VERTEX_SIZE) mesh[i]+=spillwayPoolLevel;
+  }
+  else if (spillway && (type==="waterfall" || type==="steam")) spillwaySpray(mesh,frame,type,color,time);
   else if (["cat","fox","deer","raccoon"].includes(type)) roadsideAnimal(mesh,frame,type,color,time,event.side);
   else if (["birds","drone","helicopter","kite","balloons"].includes(type)) flyPast(mesh,frame,type,color,time,event.side,tunnel);
   else if (["rail","truck","crane"].includes(type)) serviceEvent(mesh,course,event.distance,type,color,time,event.side,tunnel);
@@ -7778,7 +7875,9 @@ function warmAt(d) {
 function roofed(d,seed=0) {
   const station = d % 960;
   const district=d%DISTRICT_SIZE;
-  return (districtAt(d,seed).kind==="tunnel" && district>=18 && district<=285) ||
+  const {kind}=districtAt(d,seed);
+  if (kind==="spillway") return false;
+  return (kind==="tunnel" && district>=18 && district<=285) ||
     (station >= 640 && station <= 691) || (d > 960 && station >= 28 && station <= 68);
 }
 
@@ -7795,7 +7894,7 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
   const nextLight = warmAt(d+4);
   const base = wet ? "#425965" : inside ? "#494455" : zone.road || (zone.kind==="market" ? "#584c57" : "#55515b");
   const roadTex = { uv:[[0,0],[1.13,0],[1.13,.999],[0,.999]], lights:[brightness,brightness,nextLight,nextLight], receive:1 };
-  ground(mesh,a,b,-42,42,-.15,"#333243",MAT.asphalt);
+  ground(mesh,a,b,zone.kind==="spillway" ? -6.02 : -42,42,-.15,"#333243",MAT.asphalt);
   ground(mesh,a,b,-HALF_ROAD,HALF_ROAD,0,base,wet ? MAT.wet : MAT.asphalt,roadTex);
   if (zone.kind==="tunnel") {
     for (const x of [-.147,.147]) ground(mesh,a,b,x-.048,x+.048,.009,"#cf9766",MAT.paint);
@@ -7822,6 +7921,10 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
       if (tunnelBaySide(d-4,seed)!==side) cross(mesh,a,side*5.62,side*13.0,1.05,4.6,"#68616d",MAT.concrete);
       if (tunnelBaySide(d+4,seed)!==side) cross(mesh,b,side*5.62,side*13.0,1.05,4.6,"#68616d",MAT.concrete);
       ground(mesh,a,b,side*5.49,side*5.67,4.48,"#d7ae8e",MAT.solid,{emit:.70});
+      continue;
+    }
+    if (zone.kind==="spillway" && side===-1) {
+      spillwayDeck(mesh,course,d,a,b);
       continue;
     }
     if (zone.shore?.side===side && !inside) {
@@ -8169,7 +8272,7 @@ function drawWorld(run, carIndex, preview, time) {
   gl.uniform3fv(u.uFog,practice ? [.30,.28,.34] : wet ? [.22,.27,.33] : [.38,.28,.30]);
   gl.uniform2f(u.uFogRange,30,264);
   gl.uniform1f(u.uTime,time%128);
-  gl.uniform1f(u.uBeaconPulse,reduced ? 0 : 1);
+  gl.uniform1f(u.uSceneryMotion,reduced ? 0 : 1);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,graphics.atlas);
   gl.uniform1i(u.uAtlas,0);
