@@ -3672,7 +3672,8 @@ const MAT = {
   solid: 0, asphalt: 1, wet: 2, concrete: 3, steel: 4, hazard: 5, grating: 6, rust: 7, glass: 8,
   tire: 9, enamel: 10, windows: 11, poster: 14, paint: 15, brick: 16,
   port: 17, water: 18, freight: 19, start: 21, plateA: 22, plateB: 23, signal: 24,
-  patrol:25, cargo:26, market:27, tunnel:28, quay:29, cascade:30
+  patrol:25, cargo:26, market:27, tunnel:28, quay:29, cascade:30,
+  glazedTile:82, rivetedPlate:83, roughStone:84, formwork:85, soundPanels:86
 };
 let graphics = null;
 let width = 0;
@@ -3800,6 +3801,7 @@ function textureAtlas() {
     }
   });
   paintGraffitiAtlas(cx,labelTile);
+  paintDistrictMaterials(labelTile);
   paintDistrictSigns(labelTile);
   return atlas;
 }
@@ -4036,6 +4038,10 @@ const billboardStations = {
 };
 
 const additionBillboards = {offsets:[120,248]};
+const variantBillboards = {
+  neon:[null,null,{offsets:[128,264]},{offsets:[124,244]}],
+  stadium:[null,{offsets:[72,224]},null,{offsets:[120,256]}]
+};
 let billboardLibrary;
 
 function adForStation(slot, rotation) {
@@ -4051,8 +4057,8 @@ function adForStation(slot, rotation) {
   return pool[print%pool.length];
 }
 
-function roadBillboardAt(distance,zone,rotation) {
-  const layout = billboardStations[zone.kind] || (zone.signTile ? additionBillboards : null);
+function roadBillboardAt(distance,zone,rotation,look=districtLookAt(distance,rotation,zone.kind)) {
+  const layout = variantBillboards[zone.kind]?.[look] || billboardStations[zone.kind] || (zone.signTile ? additionBillboards : null);
   if (!layout) return null;
   const district = Math.floor(distance/DISTRICT_SIZE);
   const origin = district*DISTRICT_SIZE;
@@ -4154,8 +4160,9 @@ function graffitiAt(distance,seed=0) {
   if (station !== distance) return null;
   const index = ((slot%GRAFFITI.length)*17+cycle*13+6)%GRAFFITI.length;
   const zone = districtAt(distance,seed);
-  const byDock = drydockRoadOpening(distance,zone) || drydockRoadOpening(distance+6,zone);
-  const side = zone.shore ? -zone.shore.side : byDock ? 1 : hash(slot*13+204)>=.5 ? 1 : -1;
+  let side = zone.shore ? -zone.shore.side : hash(slot*13+204)>=.5 ? 1 : -1;
+  if (!graffitiWallFits(distance,seed,side)) side *= -1;
+  if (!graffitiWallFits(distance,seed,side)) return null;
   return {index,side};
 }
 
@@ -4184,7 +4191,8 @@ function wallDetails(mesh,course,d,a,seed=0) {
   if (d < 16 || d%52 !== 16) return;
   const side = hash(d+33) > .5 ? -1 : 1;
   const zone = districtAt(d,seed);
-  if (zone.shore?.side===side || side===bay || (side===-1 && drydockRoadOpening(d,zone))) return;
+  if (zone.shore?.side===side || side===bay || (side===-1 && drydockRoadOpening(d,zone)) ||
+    transitionWallHeight(d,seed,side)<3 || transitionWallHeight(d+2,seed,side)<3) return;
   const inset = side*(HALF_ROAD-.031);
   const end = frameAt(course,d+1.48);
   if (d%104 === 16) {
@@ -4313,15 +4321,39 @@ function quayFreighter(mesh,course,d,a) {
   for (const x of [-22.2,-13.3]) cross(mesh,a,x-.13,x+.13,1.36,1.72,"#cae8dc",MAT.solid,{emit:.69});
 }
 
-function architecture(mesh,course,d,a,adRotation,zone) {
+function architecture(mesh,course,d,a,adRotation,zone,look=0) {
   if (d<0) return;
   const {kind}=zone;
+  const local = d%DISTRICT_SIZE;
   const side=hash(d*9+40)>.5 ? -1 : 1;
-  const ad = roadBillboardAt(d,zone,adRotation);
+  const ad = roadBillboardAt(d,zone,adRotation,look);
+  if (zone.signTile) {
+    if (kind==="apartments") drawHillsideApartments(mesh,course,d,a,side,local,look);
+    else if (kind==="drydock") drawDryDock(mesh,course,d,a,side,local,look);
+    else (industrialDistricts[kind] || landmarkDistricts[kind])(mesh,course,d,a,side,local,look);
+  } else if (kind!=="tunnel") {
+    if (look>0) originalDistrictLooks[kind](mesh,course,d,a,local,look,ad);
+    else originalDistrictArchitecture(mesh,course,d,a,side,zone,ad);
+  }
+  if (ad !== null && !["roofs","flyovers","market"].includes(kind)) {
+    const shoulder = billboardShoulder(zone,look,side);
+    billboardMount(mesh,a,shoulder*8.8,0,0,shoulder*.20,ad,3.32,{clearance:5.05});
+  }
+}
+
+function billboardShoulder(zone,look,side) {
+  if (zone.shore) return -zone.shore.side;
+  if (zone.kind==="apartments") return -1;
+  if (zone.kind==="drydock" || zone.kind==="stadium" && look===2) return 1;
+  if (zone.kind==="cedar" && look) return look===2 ? -1 : 1;
+  return -side;
+}
+
+function originalDistrictArchitecture(mesh,course,d,a,side,zone,ad) {
+  const {kind}=zone;
   if (kind==="market" && d%16===12) marketStall(mesh,course,d,a,side,ad);
   if (kind==="quay" && d%48===16) quayFreighter(mesh,course,d,a);
   if (kind==="quay" && d%48===36) crane(mesh,course,d,a,-1);
-  if (kind==="tunnel") return;
   if (kind==="containers" && d%16===4) containerStack(mesh,course,d,a,side);
   if (kind==="containers" && d%88===40) crane(mesh,course,d,a,-side);
   if (kind==="rail" && d%20===4) freightCar(mesh,course,d,a,side);
@@ -4333,17 +4365,432 @@ function architecture(mesh,course,d,a,adRotation,zone) {
     block(mesh,a,frameAt(course,d+1.4),x+side*.2,x+side*5.6,h*.65,h*.65+.39,"#8b775a",MAT.rust);
   }
   if (kind==="flyovers" && d%84===40) viaduct(mesh,course,d,a,ad);
-  if (zone.signTile) {
-    const local = d%DISTRICT_SIZE;
-    if (kind==="apartments") drawHillsideApartments(mesh,course,d,a,side,local);
-    else if (kind==="drydock") drawDryDock(mesh,course,d,a,side,local);
-    else (industrialDistricts[kind] || landmarkDistricts[kind])(mesh,course,d,a,side,local);
-  } else if (d%(kind==="roofs" ? 20 : 36)===12) {
-    depot(mesh,course,d,a,zone.shore ? -zone.shore.side : -side,kind,ad);
+  if (d%(kind==="roofs" ? 20 : 36)===12) depot(mesh,course,d,a,zone.shore ? -zone.shore.side : -side,kind,ad);
+}
+
+
+const districtFinishes = {
+  enamel:{material:MAT.glazedTile,wall:"#a9a69c",stripe:"#8b5e44",coping:"#7d7875",lamp:"#ffe3ae"},
+  oxidized:{material:MAT.rivetedPlate,wall:"#997469",stripe:"#ac794e",coping:"#8d7166",lamp:"#ffba79"},
+  brick:{material:MAT.brick,wall:"#9b7e76",stripe:"#7f505d",coping:"#86717b",lamp:"#ffc4a5"},
+  basalt:{material:MAT.roughStone,wall:"#87928e",stripe:"#57747a",coping:"#687a80",lamp:"#bfe9df"},
+  salt:{material:MAT.formwork,wall:"#a6aba6",stripe:"#578888",coping:"#889c9d",lamp:"#c6edea"},
+  shale:{material:MAT.roughStone,wall:"#a09481",stripe:"#936b4d",coping:"#8b8377",lamp:"#ffcd93"},
+  graphite:{material:MAT.formwork,wall:"#858290",stripe:"#745f82",coping:"#727480",lamp:"#c9d8fc"},
+  rubber:{material:MAT.soundPanels,wall:"#808990",stripe:"#567982",coping:"#71878d",lamp:"#c8e5e7"},
+  aluminum:{material:MAT.rivetedPlate,wall:"#9a9ca2",stripe:"#665f93",coping:"#84929c",lamp:"#cfddff"},
+  plum:{material:MAT.glazedTile,wall:"#968396",stripe:"#a45c7f",coping:"#756b87",lamp:"#ffd0cd"},
+  moss:{material:MAT.roughStone,wall:"#8f9885",stripe:"#6d805a",coping:"#78847c",lamp:"#e4e0ac"},
+  sandstone:{material:MAT.formwork,wall:"#ae9884",stripe:"#987459",coping:"#9c857a",lamp:"#ffdaa3"},
+  violet:{material:MAT.soundPanels,wall:"#8d839a",stripe:"#7b658c",coping:"#796482",lamp:"#ecd3ed"}
+};
+
+const districtFinishOrder = {
+  containers:["oxidized","salt","rubber"], rail:["brick","aluminum","graphite"],
+  pumps:["salt","basalt","aluminum"], roofs:["plum","graphite","brick"],
+  flyovers:["rubber","salt","oxidized"], market:["sandstone","plum","enamel"],
+  tunnel:["enamel","aluminum","plum"], quay:["salt","oxidized","rubber"],
+  neon:["plum","violet","enamel"], cedar:["moss","shale","rubber"],
+  refinery:["oxidized","aluminum","graphite"], construction:["sandstone","oxidized","rubber"],
+  airport:["aluminum","rubber","salt"], stadium:["enamel","graphite","rubber"],
+  spillway:["basalt","salt","shale"], coast:["basalt","salt","shale"],
+  shrine:["brick","sandstone","moss"], substation:["aluminum","graphite","rubber"],
+  rightHarbor:["salt","enamel","rubber"], apartments:["sandstone","enamel","violet"],
+  drydock:["aluminum","oxidized","graphite"]
+};
+
+function districtLookAt(distance,seed,kind=districtAt(distance,seed).kind) {
+  // Every district has its own starting look. Each return advances to another one.
+  const cycle = Math.floor(Math.max(0,distance)/(DISTRICT_SIZE*districtRoute.length));
+  const key = kind.charCodeAt(0)*47+kind.charCodeAt(kind.length-1)*13+kind.length*29;
+  const start = Math.floor(hash((seed>>>0)+key)*4);
+  return (start+cycle)%4;
+}
+
+function districtTreatment(zone,look) {
+  if (look===0) return zone;
+  return {...zone,...districtFinishes[districtFinishOrder[zone.kind][look-1]]};
+}
+
+function paintDistrictMaterials(labelTile) {
+  for (const [tile,base] of [[MAT.glazedTile,"#e0d9ca"],[MAT.rivetedPlate,"#c6c1bc"],
+    [MAT.roughStone,"#c1b9ad"],[MAT.formwork,"#d2c7b9"],[MAT.soundPanels,"#c5c4bf"]]) {
+    labelTile(tile,ctx=>{
+      ctx.fillStyle=base;
+      ctx.fillRect(0,0,64,64);
+      for (let y=0;y<64;y+=2) for (let x=0;x<64;x+=2) {
+        const fleck=hash(x+y*71+tile*943);
+        ctx.fillStyle=fleck>.5 ? `rgba(250,245,230,${fleck*.29})` : `rgba(50,41,42,${.25-fleck*.41})`;
+        ctx.fillRect(x,y,2,2);
+      }
+      if (tile===MAT.glazedTile || tile===MAT.roughStone) {
+        const height = tile===MAT.glazedTile ? 16 : 12;
+        for (let y=0;y<64;y+=height) {
+          ctx.fillStyle=tile===MAT.glazedTile ? "#898181" : "#786e67";
+          ctx.fillRect(0,y,64,1);
+          for (let x=(y/height%2)*8;x<64;x+=16) ctx.fillRect(x,y,1,height);
+          ctx.fillStyle="#dbd1bc";
+          ctx.fillRect(0,y+1,64,1);
+        }
+      } else if (tile===MAT.soundPanels) {
+        ctx.fillStyle="#717278";
+        for (let y=4;y<62;y+=5) for (let x=2;x<62;x+=5) ctx.fillRect(x+(y%2)*2,y,2,2);
+        ctx.fillRect(0,0,2,64);
+        ctx.fillRect(0,62,64,2);
+      } else if (tile===MAT.rivetedPlate) {
+        ctx.fillStyle="#848487";
+        for (const x of [0,31,63]) ctx.fillRect(x,0,1,64);
+        for (let y=4;y<64;y+=11) for (const x of [3,28,35,60]) ctx.fillRect(x,y,2,2);
+        ctx.fillStyle="#e1d9c7";
+        ctx.fillRect(0,0,64,1);
+      } else {
+        ctx.fillStyle="#9d9087";
+        for (let y=1;y<64;y+=11) ctx.fillRect(0,y,64,1);
+        for (const x of [12,51]) for (const y of [18,46]) ctx.fillRect(x,y,2,2);
+      }
+    });
   }
-  if (ad !== null && !["roofs","flyovers","market"].includes(kind)) {
-    const shoulder = kind==="apartments" ? -1 : kind==="drydock" ? 1 : zone.shore ? -zone.shore.side : -side;
-    billboardMount(mesh,a,shoulder*8.8,0,0,shoulder*.20,ad,3.32,{clearance:5.05});
+}
+
+function tunnelLookDetails(mesh,course,d,a,b,look,finish) {
+  if (look===0) return;
+  const local = d%DISTRICT_SIZE;
+  for (const side of [-1,1]) {
+    const edge = side*(HALF_ROAD-.056);
+    if (look===1) {
+      if (local%24===8) {
+        block(mesh,a,frameAt(course,d+.63),side*4.64,side*5.18,4.72,5.13,"#858782",MAT.enamel);
+        ground(mesh,a,frameAt(course,d+.53),side*4.69,side*4.94,4.71,finish.lamp,MAT.solid,{emit:.76});
+      }
+      plane(mesh,a,b,edge,2.75,2.85,finish.stripe,MAT.glazedTile);
+    } else if (look===2) {
+      for (const y of [3.44,3.77]) {
+        const inset = side*5.25;
+        block(mesh,a,b,inset,side*5.49,y,y+.15,"#698381",MAT.rivetedPlate);
+      }
+      if (local%20===4) cross(mesh,a,side*5.24,side*5.53,3.32,4.02,"#b0a37c",MAT.steel);
+    } else {
+      plane(mesh,a,b,edge,3.74,4.4,finish.wall,MAT.soundPanels);
+      if (local%12===0) {
+        const f = frameAt(course,d+.28);
+        ground(mesh,a,f,side*1.42,side*4.32,4.96,finish.lamp,MAT.solid,{emit:.61});
+        block(mesh,a,f,side*1.25,side*4.63,4.97,5.14,"#777081",MAT.steel);
+      }
+    }
+  }
+}
+
+
+function sceneryPlatform(mesh,course,d,a,x,span,length,height,base,canopy) {
+  const end = frameAt(course,d+length);
+  const side = Math.sign(x);
+  block(mesh,a,end,x,x+span,.02,.82,base,MAT.formwork);
+  for (const f of [a,frameAt(course,d+length*.55),end]) {
+    const post = { ...f,x:f.x+f.s*.36,z:f.z+f.c*.36 };
+    for (const dx of [x+side*.35,x+span-side*.35]) block(mesh,f,post,dx-.16,dx+.16,.8,height,base,MAT.rivetedPlate);
+    cross(mesh,f,x,x+span,height-.49,height,canopy,MAT.rivetedPlate);
+  }
+  block(mesh,a,end,x-side*.16,x+span+side*.16,height,height+.30,canopy,MAT.steel);
+  ground(mesh,a,end,x+side*.8,x+side*1.15,height-.05,"#f2ce9d",MAT.solid,{emit:.53});
+}
+
+function containerLook(mesh,course,d,a,local,look) {
+  const side = look===2 ? -1 : (local<156 ? 1 : -1);
+  const steps = look===1 ? [16,32,84,100,176,192,244,260] : look===2 ? [28,56,88,132,180,208,248,284] : [36,116,140,216,244,288];
+  if (steps.includes(local)) {
+    const length = look===2 ? 21 : look===1 ? 13 : 17;
+    const end = frameAt(course,d+length);
+    const x = side*(local%3===0 ? 9.7 : 8.1);
+    const tone = look===1 ? (local%3===0 ? "#925a4b" : "#a48052") : look===2 ? "#cad2ca" : "#61808d";
+    for (let level=0;level<(look===1 ? 3 : look===3 ? 2 : 1);level++) {
+      block(mesh,a,end,x+side*level*.42,x+side*(4.2+level*.21),1.1+level*2.37,3.42+level*2.37,tone,MAT.steel);
+      if (look===2) cross(mesh,a,x+side*.26,x+side*1.52,1.38,3.06,"#75818a",MAT.grating);
+    }
+  }
+  if (look===1 && [52,212,276].includes(local)) crane(mesh,course,d,a,side);
+  if (look===2 && [112,232].includes(local)) sceneryPlatform(mesh,course,d,a,9.6,6.1,16,5.7,"#8a898d","#90a4a0");
+  if (look===3 && [44,160,276].includes(local)) sceneryPlatform(mesh,course,d,a,-7.7,-8.1,21,6.3,"#897a71","#ad936c");
+}
+
+function railLook(mesh,course,d,a,local,look) {
+  const side = look===3 ? 1 : -1;
+  if (look===2 && [32,64,156,196,276].includes(local)) sceneryPlatform(mesh,course,d,a,side*11.7,side*6,22,7.64,"#7c8188","#98a1a5");
+  if (look!==2 && local>=20 && local<302) {
+    const end=frameAt(course,d+ROAD_TILE);
+    ground(mesh,a,end,side*7.2,side*12.1,3.58,"#796966",MAT.grating);
+    for (const x of [8.12,9.91,10.42,11.73]) {
+      ground(mesh,a,end,side*x,side*(x+.092),3.61,"#a4968f",MAT.rivetedPlate);
+    }
+    if ((look===1 ? [32,48,116,132,236,252] : [52,68,84,176,192,208,284]).includes(local)) {
+      freightCar(mesh,course,d,a,side);
+    }
+  }
+  if (look===1 && [72,164,272].includes(local)) {
+    const end=frameAt(course,d+8);
+    block(mesh,a,end,9.3,14.9,0,8.2,"#a08070",MAT.brick);
+    block(mesh,a,end,9.0,15.2,8.2,8.55,"#5e5964",MAT.steel);
+    cross(mesh,frameAt(course,d-.045),9.51,14.64,5.55,7.69,"#e0ae8f",MAT.windows,{emit:.28});
+  }
+  if (look===3 && [40,136,252].includes(local)) {
+    block(mesh,a,frameAt(course,d+.66),11.6,12.32,3.15,11.01,"#928882",MAT.rivetedPlate);
+    cross(mesh,frameAt(course,d-.06),11.71,12.25,10.2,10.61,"#e7b689",MAT.enamel,{emit:.67});
+  }
+}
+
+function pumpLook(mesh,course,d,a,local,look) {
+  if (look===1 && [20,64,108,172,216,268].includes(local)) {
+    const side = local<154 ? 1 : -1;
+    for (const x of [9.2,15.8]) tank(mesh,a,side*x,3,.1,x<10 ? 10.7 : 8.5,2.9,"#8faaa6");
+    block(mesh,a,frameAt(course,d+2.1),side*9.8,side*16.1,8.3,8.75,"#747e75",MAT.rivetedPlate);
+  } else if (look===2 && [24,52,80,144,188,216,268].includes(local)) {
+    const end=frameAt(course,d+18);
+    for (const x of [7.8,10.1,12.4]) block(mesh,a,end,x,x+.93,4.3,5.35,"#91a8a0",MAT.rivetedPlate);
+    for (const f of [a,end]) cross(mesh,f,7.72,13.41,3.85,4.35,"#9d8d71",MAT.steel);
+    sceneryPlatform(mesh,course,d,a,13.8,4.8,18,6.8,"#879291","#7a807f");
+  } else if (look===3 && [28,68,112,176,224,268].includes(local)) {
+    tank(mesh,a,-13.8,4,0,5.77,5.07,"#91a2a2");
+    tank(mesh,a,-23.8,6,0,4.6,4.43,"#767f8b");
+    tank(mesh,a,9.6,2,0,12.8,1.72,"#898f99");
+  }
+}
+
+function rooftopLook(mesh,course,d,a,local,look,ad) {
+  const side = look===3 ? (local%44<21 ? 1 : -1) : (local<146 ? 1 : -1);
+  if (ad!==null) depot(mesh,course,d,a,side,"roofs",ad);
+  if (![16,40,80,104,136,184,208,232,272,296].includes(local) || ad!==null) return;
+  const x = side*(look===2 ? 8.9 : 12.1);
+  const height = look===1 ? 12+local%11 : look===2 ? 8.1 : 17.2;
+  const length = look===3 ? 12.5 : 19.8;
+  const end = frameAt(course,d+length);
+  block(mesh,a,end,x,x+side*7.3,.02,height,look===1 ? "#85758a" : look===2 ? "#7f808e" : "#7a6272",look===3 ? MAT.brick : MAT.formwork);
+  cross(mesh,frameAt(course,d-.06),x+side*.44,x+side*6.64,3.1,height-.61,"#c1a7a7",MAT.windows,{emit:.26});
+  if (look===1) {
+    block(mesh,frameAt(course,d+2.6),end,x+side*2.2,x+side*6.8,height,height+4.75,"#6d6077",MAT.formwork);
+  } else if (look===2) {
+    tank(mesh,a,x+side*3.8,5.6,height,height+4.55,2.5,"#919195");
+    tank(mesh,a,x+side*3.8,13.9,height,height+3.2,2.25,"#797e8b");
+  } else {
+    const f = frameAt(course,d+3.3), b = frameAt(course,d+3.68);
+    block(mesh,f,b,x+side*3.35,x+side*3.62,height,height+8.8,"#8a838f",MAT.steel);
+    for (const y of [height+4.9,height+7.3]) cross(mesh,f,x+side*.75,x+side*6.4,y,y+.16,"#adb6ad",MAT.steel);
+    roofBeacon(mesh,f,x+side*3.49,height+8.97,.20,.26,hash(d+812));
+  }
+}
+
+function flyoverLook(mesh,course,d,a,local,look,ad) {
+  if (ad!==null) viaduct(mesh,course,d,a,ad);
+  if (!(look===1 ? [24,72,120,192,240,288].includes(local) : look===2 ? [44,124,196,276].includes(local) : [24,88,152,216,280].includes(local))) return;
+  const side = local<150 ? -1 : 1;
+  const length = look===1 ? 17 : look===2 ? 10 : 8;
+  const end = frameAt(course,d+length);
+  for (const s of look===1 ? [side] : [-1,1]) block(mesh,a,end,s*6.76,s*8.14,.04,look===2 ? 11.88 : 7.33,"#8d9297",MAT.formwork);
+  if (look===1) {
+    block(mesh,a,end,side*5.97,side*22.4,7.08,8.03,"#8e8f93",MAT.formwork);
+    plane(mesh,a,end,side*5.94,8.03,8.83,"#8a9c9d",MAT.soundPanels);
+  } else if (look===2) {
+    for (const y of [7.26,11.6]) block(mesh,a,end,-11.8,11.8,y,y+.88,"#8f9a9b",MAT.formwork);
+    ground(mesh,a,end,-2.55,-2.31,7.24,"#edcc9d",MAT.solid,{emit:.57});
+  } else {
+    block(mesh,a,end,-9.9,9.9,7.1,7.59,"#8b7774",MAT.rivetedPlate);
+    for (const f of [a,end]) for (let i=-3;i<3;i++) face(mesh,[point(f,i*2.8,7.59),point(f,(i+1)*2.8,7.59),point(f,(i+.51)*2.8,9.61)],"#9e776e",MAT.rivetedPlate);
+  }
+}
+
+function marketLook(mesh,course,d,a,local,look,ad) {
+  const side = look===2 ? 1 : local%32<14 ? -1 : 1;
+  if (ad!==null || (look===1 ? local%24===12 : look===2 ? local%24===8 : local%20===12)) marketStall(mesh,course,d,a,side,ad);
+  if (local%24!==8) return;
+  const end = frameAt(course,d+14.5);
+  if (look===1) {
+    for (let i=0;i<6;i++) {
+      const f = frameAt(course,d+i*2.2), next = frameAt(course,d+i*2.2+.37);
+      block(mesh,f,next,side*5.88,side*6.43,5.06,5.66,i%2 ? "#faaa72" : "#e38e70",MAT.enamel,{emit:.57});
+    }
+  } else if (look===2) {
+    block(mesh,a,end,5.79,10.2,5.06,5.51,"#9c7c9c",MAT.steel);
+    plane(mesh,a,end,5.74,5.13,5.34,"#f0afaa",MAT.solid,{emit:.60});
+  } else {
+    sceneryPlatform(mesh,course,d,a,-6.89,-5.6,14,5.03,"#7f898b","#75958e");
+  }
+}
+
+function quayLook(mesh,course,d,a,local,look) {
+  if (look===1 && [36,116,168,252,292].includes(local)) {
+    const end = frameAt(course,d+15.7);
+    block(mesh,a,end,-27.4,-20.3,-.1,.95,"#9e5e4c",MAT.steel);
+    block(mesh,frameAt(course,d+4),end,-25.9,-22.2,.95,3.8,"#c7bab0",MAT.enamel);
+    plane(mesh,a,end,-20.29,.69,.91,"#adb7b3",MAT.steel);
+    block(mesh,a,frameAt(course,d+.21),-24.3,-24.13,1.0,7.28,"#a89883",MAT.steel);
+  } else if (look===2 && [44,152,264].includes(local)) {
+    const end=frameAt(course,d+9.4);
+    block(mesh,a,end,-21.8,-5.83,.15,1.08,"#6b6470",MAT.rivetedPlate);
+    crane(mesh,course,d,a,-1);
+  } else if (look===3 && [32,68,148,208,276].includes(local)) {
+    sceneryPlatform(mesh,course,d,a,-25.8,-10.1,22,8.25,"#788f95","#8b8290");
+    block(mesh,a,frameAt(course,d+13),-29.1,-25.9,1.3,6.45,"#777583",MAT.rivetedPlate);
+  }
+}
+
+const originalDistrictLooks = {
+  containers:containerLook, rail:railLook, pumps:pumpLook, roofs:rooftopLook,
+  flyovers:flyoverLook, market:marketLook, quay:quayLook
+};
+
+
+const districtBlendLength = 44;
+const waterfrontDistricts = new Set(["quay","rightHarbor","coast","drydock","spillway"]);
+const freightDistricts = new Set(["containers","rail","quay","drydock","construction","airport"]);
+const utilityDistricts = new Set(["pumps","spillway","refinery","substation"]);
+const hillsideDistricts = new Set(["market","apartments","shrine","neon"]);
+
+function districtBlendAt(distance,seed) {
+  if (distance<districtBlendLength) return null;
+  const join = Math.round(distance/DISTRICT_SIZE)*DISTRICT_SIZE;
+  const offset = distance-join;
+  if (!join || Math.abs(offset)>=districtBlendLength) return null;
+  const from = districtAt(join-1,seed), to = districtAt(join,seed);
+  return {join,offset,from,to};
+}
+
+function mixDistrictColor(from,to,amount) {
+  if (from===to) return from;
+  const a=rgb(from), b=rgb(to);
+  return "#"+a.map((value,i)=>Math.round(mix(value,b[i],amount)*255).toString(16).padStart(2,"0")).join("");
+}
+
+function districtRoadFinish(zone,look,seed,blend) {
+  const finish = districtTreatment(zone,look);
+  if (!blend) return finish;
+  const {join,offset,from,to} = blend;
+  const first = districtTreatment(from,districtLookAt(join-1,seed,from.kind));
+  const second = districtTreatment(to,districtLookAt(join,seed,to.kind));
+  const amount = smooth(-districtBlendLength,districtBlendLength,offset);
+  const oldRoad = first.road || (first.kind==="market" ? "#584c57" : "#55515b");
+  const nextRoad = second.road || (second.kind==="market" ? "#584c57" : "#55515b");
+  return {...finish,wall:mixDistrictColor(first.wall,second.wall,amount),
+    stripe:mixDistrictColor(first.stripe,second.stripe,amount),coping:mixDistrictColor(first.coping,second.coping,amount),
+    lamp:mixDistrictColor(first.lamp,second.lamp,amount),road:mixDistrictColor(oldRoad,nextRoad,amount)};
+}
+
+function lowRoadWall(zone,d,seed,side) {
+  if (zone.kind==="drydock" && side===-1 && drydockRoadOpening(d,zone)) return 1.04;
+  if (zone.shore?.side!==side || roofed(d+.01,seed)) return 0;
+  return zone.kind==="spillway" ? 1.10 : .91;
+}
+
+function transitionWallHeight(d,seed,side) {
+  const zone=districtAt(d,seed);
+  const low=lowRoadWall(zone,d,seed,side);
+  if (low) return low;
+  const local=d%DISTRICT_SIZE;
+  if (zone.kind==="drydock" && side===-1) {
+    if (local>=20 && local<44) return mix(1.04,3.72,smooth(0,24,44-local));
+    if (local>=240 && local<264) return mix(1.04,3.72,smooth(0,24,local-240));
+  }
+  if (d<0 || (local>=24 && local<=DISTRICT_SIZE-24) || roofed(d,seed)) return 3.72;
+  const join=local<24 ? d-local : d-local+DISTRICT_SIZE;
+  const across=local<24 ? join-.01 : join;
+  const adjacent=lowRoadWall(districtAt(across,seed),across,seed,side);
+  if (!adjacent) return 3.72;
+  const direction=local<24 ? 1 : -1;
+  // A short overpass may end inside the fade. Start the slope at its opening.
+  let openDistance=24;
+  for (let i=1;i<=24;i++) if (roofed(join+direction*(i-.5),seed)) {
+    openDistance=i-1;
+    break;
+  }
+  if (!openDistance) return 3.72;
+  return mix(adjacent,3.72,smooth(0,openDistance,Math.abs(d-join)));
+}
+
+function graffitiWallFits(d,seed,side) {
+  for (const station of [d,d+4,d+8]) {
+    if (districtAt(station,seed).shore?.side===side || transitionWallHeight(station,seed,side)<3.40) return false;
+  }
+  return true;
+}
+
+function transitionTaper(mesh,a,b,side,left,right,body,trim,tile,lightWall) {
+  const x=side*HALF_ROAD, outer=side*5.63;
+  face(mesh,[point(a,x,0),point(b,x,0),point(b,x,right-.22),point(a,x,left-.22)],body,tile,
+    {lights:lightWall,receive:.17});
+  face(mesh,[point(a,outer,0),point(b,outer,0),point(b,outer,right),point(a,outer,left)],body,tile);
+  face(mesh,[point(a,x,left-.22),point(b,x,right-.22),point(b,x,right),point(a,x,left)],trim,MAT.steel);
+  face(mesh,[point(a,x,left),point(a,outer,left),point(b,outer,right),point(b,x,right)],trim,MAT.concrete);
+}
+
+function districtLink(from,to) {
+  const share = group=>group.has(from.kind) && group.has(to.kind);
+  if (share(waterfrontDistricts)) return "waterfront";
+  if (share(freightDistricts)) return "freight";
+  if (share(utilityDistricts)) return "utilities";
+  return share(hillsideDistricts) ? "neighborhood" : null;
+}
+
+function drawDistrictLink(mesh,course,d,a,zone,blend) {
+  if (!blend) return;
+  const {from,to,offset} = blend;
+  const kind=districtLink(from,to);
+  if (!kind || ![-36,-20,-8,8,20,36].includes(offset)) return;
+  const end = frameAt(course,d+7.7);
+  if (kind==="waterfront") {
+    const side = zone.shore?.side ?? -1;
+    block(mesh,a,end,side*6.9,side*10.4,.05,1.06,"#7e858a",MAT.rivetedPlate);
+    for (const x of [7.13,9.56]) block(mesh,a,frameAt(course,d+.46),side*x,side*(x+.24),.03,3.74,"#89837e",MAT.rivetedPlate);
+    cross(mesh,a,side*7.05,side*7.48,3.39,3.59,"#bbdad0",MAT.solid,{emit:.65});
+  } else if (kind==="freight") {
+    const side = zone.shore ? -zone.shore.side : 1;
+    const length = Math.abs(offset)===20 ? 12.4 : 6.8;
+    const back = frameAt(course,d+length);
+    block(mesh,a,back,side*8.35,side*11.47,.13,.73,"#83746e",MAT.grating);
+    block(mesh,a,back,side*8.56,side*11.19,.73,3.61,"#9a7a53",MAT.steel);
+    if (Math.abs(offset)===20) block(mesh,a,back,side*8.92,side*11.3,3.61,5.91,"#8c6762",MAT.steel);
+    cross(mesh,frameAt(course,d-.045),side*9.31,side*10.96,2.62,3.29,"#ded8bb",MAT.hazard);
+  } else if (kind==="utilities") {
+    const pipeEnd = frameAt(course,d+12);
+    for (const y of [3.99,4.57]) block(mesh,a,pipeEnd,7.15,7.72,y,y+.29,"#89a09e",MAT.rivetedPlate);
+    block(mesh,a,frameAt(course,d+.42),7.01,7.89,.07,5.29,"#77797e",MAT.steel);
+    cross(mesh,a,7.21,7.61,5.34,5.48,"#b4d4c0",MAT.solid,{emit:.62});
+  } else {
+    block(mesh,a,end,-11.62,-6.88,.05,2.10,"#8e8072",MAT.roughStone);
+    for (const local of [0,3.75]) {
+      const f=frameAt(course,d+local), rear=frameAt(course,d+local+.31);
+      block(mesh,f,rear,-7.57,-7.40,2.09,5.45,"#846d69",MAT.steel);
+      block(mesh,f,rear,-7.79,-7.19,4.88,5.39,"#f3b77f",MAT.enamel,{emit:.59});
+    }
+  }
+}
+
+function carryDistrictScenery(mesh,course,d,a,zone,seed) {
+  const local=d%DISTRICT_SIZE;
+  if (![52,68,84].includes(local) || d<DISTRICT_SIZE) return;
+  const previous=districtAt(d-local-1,seed);
+  if (previous.kind===zone.kind) return;
+  const pair=districtLink(previous,zone);
+  if (pair==="utilities" && previous.kind==="spillway") {
+    // The next utility district picks up the same water on its service side.
+    const end=frameAt(course,d+16);
+    block(mesh,a,end,7.32,9.85,3.20,3.62,"#819593",MAT.formwork);
+    ground(mesh,a,end,7.58,9.60,3.64,"#8ebcb8",MAT.cascade,{uv:[[0,0],[1,0],[1,3],[0,3]],emit:.18});
+    for (const x of [7.31,9.70]) block(mesh,a,end,x,x+.15,3.55,3.87,"#97a49d",MAT.rivetedPlate);
+    block(mesh,a,frameAt(course,d+.66),7.44,9.62,.02,3.22,"#8c9691",MAT.formwork);
+  } else if (pair==="freight" && (previous.kind==="quay" || previous.kind==="drydock")) {
+    // Shipyard containers continue inland onto a compact freight transfer platform.
+    const end=frameAt(course,d+13.3);
+    block(mesh,a,end,-11.45,-6.58,.03,3.94,"#777378",MAT.formwork);
+    block(mesh,a,end,-10.73,-7.45,3.94,6.13,"#9b6f5e",MAT.rivetedPlate);
+    plane(mesh,a,end,-7.42,4.14,4.38,"#ccc0a4",MAT.paint);
+  } else if (pair==="neighborhood" && (previous.kind==="market" || previous.kind==="shrine")) {
+    const end=frameAt(course,d+14);
+    const ink=previous.kind==="shrine" ? "#f1ad72" : "#e393a0";
+    for (const f of [a,end]) block(mesh,f,eventFrame(f,0,.24),-7.03,-6.84,0,6.12,"#85726e",MAT.steel);
+    let last=a;
+    for (let i=1;i<=5;i++) {
+      const step=d+i*2.8, f=frameAt(course,step), y=6.05-Math.sin(i*Math.PI/5)*.42;
+      plane(mesh,last,f,-6.92,y+.03,y+.073,"#7e6e68",MAT.steel);
+      block(mesh,f,frameAt(course,step+.4),-7.20,-6.63,y-.62,y+.04,ink,MAT.enamel,{emit:.62});
+      last=f;
+    }
   }
 }
 
@@ -4379,25 +4826,72 @@ function refineryFlare(mesh, frame, x, z, height, seed) {
   }
 }
 
-function drawRefinery(mesh,course,d,a,side,local) {
-  if (local%80===24) {
-    const x = side*(10.2+hash(d+92)*2.6);
-    refineryFlare(mesh,a,x,2,12.8+hash(d+74)*3.5,d);
-    refineryFlare(mesh,a,x+side*8.4,9,16.9+hash(d*7)*3.9,d+12);
-    const end = frameAt(course,d+17);
-    block(mesh,a,end,side*6.7,side*15.4,3.15,3.62,"#927460",MAT.grating);
-    for (const offset of [4.5,12.5]) {
-      const y = 7.4+hash(d+offset)*3.3;
-      tank(mesh,a,side*17.6,offset,0,y,1.75,"#8d8583");
-      tank(mesh,a,side*17.6,offset,y*.64,y*.74,1.95,"#b17c63");
+function drawRefineryYard(mesh,course,d,a,local,look) {
+  if (look===1 && local%48===16) {
+    // Heat exchangers with stacked pipe loops and access balconies.
+    const end=frameAt(course,d+11.6);
+    for (const [x,z,h,radius] of [[-10.3,2,10.4,1.4],[-14.8,6,14.5,1.8],[-17.8,10,12,1.6]]) {
+      tank(mesh,a,x,z,0,h,radius,"#9b705c");
+      for (const band of [h*.33,h*.59,h*.84]) tank(mesh,a,x,z,band,band+.15,radius+.22,"#c5a581");
+      roofBeacon(mesh,a,x,h+.28,z,.20,.28);
+    }
+    for (const h of [4.6,7.4]) block(mesh,a,end,-17.6,-7.8,h,h+.3,"#896f63",MAT.grating);
+    cross(mesh,a,-12.3,-9.7,6.7,7.06,"#f6b782",MAT.solid,{emit:.64});
+  }
+  if (look===2 && local%56===20) {
+    // Low gas holders have a stepped silhouette and a ring of supports.
+    const x=14.6;
+    for (const z of [2.3,11.4]) {
+      const y=6.1+hash(d+z*19)*2;
+      for (const [base,top,radius] of [[2.6,y-1.35,3.46],[y-1.35,y-.3,3.01],[y-.3,y+.52,2.31],[y+.52,y+1,1.08]]) {
+        tank(mesh,a,x,z,base,top,radius,"#9ba7a7");
+      }
+      for (const dx of [-2.5,2.5]) {
+        const front=frameAt(course,d+z-1.1), back=frameAt(course,d+z+1.1);
+        block(mesh,front,back,x+dx-.16,x+dx+.16,0,3.34,"#9b8273",MAT.steel);
+      }
+      tank(mesh,a,x,z,3.28,3.42,3.56,"#b96b57");
     }
   }
-  if (local%16===0 && local+15 < DISTRICT_SIZE) {
-    const x = side*6.58, end = frameAt(course,d+11.7);
-    block(mesh,a,end,x-side*.28,x+side*.28,4.4,4.98,"#b38265",MAT.rust);
-    block(mesh,a,end,x+side*.42,x+side*.80,5.32,5.73,"#74737a",MAT.steel);
-    block(mesh,a,frameAt(course,d+.46),x-side*.19,x+side*.22,0,5.94,"#69505b",MAT.steel);
-    cross(mesh,a,x-side*.23,x+side*.37,5.6,5.94,"#ffbd7f",MAT.solid,{emit:.42});
+  if (look===3 && local%56===12) {
+    // Boiler house and striped exhaust stacks above a bank of intake grilles.
+    const end=frameAt(course,d+16);
+    block(mesh,a,end,-21.6,-10.4,0,8.7,"#6e6365",MAT.brick);
+    block(mesh,a,end,-22,-10.1,8.55,9.02,"#8c7077",MAT.steel);
+    plane(mesh,a,end,-10.37,5.12,7.84,"#86818b",MAT.grating);
+    plane(mesh,a,end,-10.35,7.95,8.11,"#e6a76a",MAT.solid,{emit:.56});
+    for (const z of [3.3,7.6,11.9]) {
+      tank(mesh,a,-16.6,z,8.92,15+z*.31,.82,"#9c9295");
+      tank(mesh,a,-16.6,z,14+z*.31,14.33+z*.31,.87,"#b66e5e");
+    }
+  }
+}
+
+function drawRefinery(mesh,course,d,a,side,local,look=0) {
+  if (look) drawRefineryYard(mesh,course,d,a,local,look);
+  if (local%80===24) {
+    const x = side*(10.2+hash(d+92)*2.6);
+    if (!look) {
+      refineryFlare(mesh,a,x,2,12.8+hash(d+74)*3.5,d);
+      refineryFlare(mesh,a,x+side*8.4,9,16.9+hash(d*7)*3.9,d+12);
+      const end = frameAt(course,d+17);
+      block(mesh,a,end,side*6.7,side*15.4,3.15,3.62,"#927460",MAT.grating);
+      for (const offset of [4.5,12.5]) {
+        const y = 7.4+hash(d+offset)*3.3;
+        tank(mesh,a,side*17.6,offset,0,y,1.75,"#8d8583");
+        tank(mesh,a,side*17.6,offset,y*.64,y*.74,1.95,"#b17c63");
+      }
+    } else if (local===104 || local===264) {
+      refineryFlare(mesh,a,look===2 ? -14.4 : 14.4,2,14.5+look*1.1,d);
+    }
+  }
+  if (local%16===0 && local+15<DISTRICT_SIZE && (look!==2 || local%32===0)) {
+    const pipeSide=look===1 ? -1 : look===3 ? 1 : side;
+    const x = pipeSide*(look ? 7.1 : 6.58), end = frameAt(course,d+11.7);
+    block(mesh,a,end,x-pipeSide*.28,x+pipeSide*.28,4.4,4.98,"#b38265",MAT.rust);
+    block(mesh,a,end,x+pipeSide*.42,x+pipeSide*.80,5.32,5.73,"#74737a",MAT.steel);
+    block(mesh,a,frameAt(course,d+.46),x-pipeSide*.19,x+pipeSide*.22,0,5.94,"#69505b",MAT.steel);
+    cross(mesh,a,x-pipeSide*.23,x+pipeSide*.37,5.6,5.94,"#ffbd7f",MAT.solid,{emit:.42});
   }
 }
 
@@ -4425,12 +4919,9 @@ function constructionCrane(mesh,course,d,a,side,height) {
   roofBeacon(mesh,a,x,head+2.68,.19,.31,.22+hash(d)*.64);
 }
 
-function drawConstruction(mesh,course,d,a,side,local) {
-  if (local%96===24) constructionCrane(mesh,course,d,a,side,16.1+hash(d+40)*3.6);
-  if (local%48!==12) return;
-  const x = -side*7.2, far = x-side*8.9;
+function constructionFrames(mesh,course,d,a,side,stories,screen) {
+  const x = side*(screen ? 8.1 : 7.2), far = x+side*8.9;
   const end = frameAt(course,d+20);
-  const stories = 2+Math.floor(hash(d+45)*3);
   const top = 3.05*stories+.39;
   for (const offset of [0,8.75,17.8]) {
     const near = frameAt(course,d+offset), back = frameAt(course,d+offset+.42);
@@ -4438,10 +4929,43 @@ function drawConstruction(mesh,course,d,a,side,local) {
   }
   for (let story=1; story<=stories; story++) {
     const h = 3.05*story;
-    block(mesh,a,end,x+side*.48,far-side*.49,h-.32,h,"#b5a393",MAT.concrete);
-    plane(mesh,a,end,x+side*.515,h+.045,h+.92,"#ab7b63",MAT.grating,{emit:.19});
+    block(mesh,a,end,x-side*.48,far+side*.49,h-.32,h,"#b5a393",MAT.concrete);
+    plane(mesh,a,end,x-side*.51,h+.045,h+(screen ? 2.43 : .92),
+      screen ? "#8dad9f" : "#ab7b63",MAT.grating,{emit:.19});
+    if (screen && story%2) {
+      plane(mesh,frameAt(course,d+2.5),frameAt(course,d+7.7),x-side*.58,h+.30,h+1.27,"#deac71",MAT.hazard);
+    }
   }
-  block(mesh,a,frameAt(course,d+5),x-side*1.8,x-side*3.2,top-.6,top+.43,"#bb8e6e",MAT.steel);
+  block(mesh,a,frameAt(course,d+5),x+side*1.8,x+side*3.2,top-.6,top+.43,"#bb8e6e",MAT.steel);
+}
+
+function drawConstruction(mesh,course,d,a,side,local,look=0) {
+  if (look===0 && local%96===24) constructionCrane(mesh,course,d,a,side,16.1+hash(d+40)*3.6);
+  if (look===0 && local%48===12) constructionFrames(mesh,course,d,a,-side,2+Math.floor(hash(d+45)*3),false);
+  if (look===1 && local%56===24 && local<300) constructionFrames(mesh,course,d,a,1,4+Math.floor(hash(d+45)*2),true);
+  if (look===1 && (local===52 || local===180)) constructionCrane(mesh,course,d,a,-1,22.2+hash(d+40)*2.5);
+  if (look===2 && local%48===16) {
+    // Precast yard. Recognizable stacks of broad U-shaped castings.
+    for (const x of [-15.3,-10.1,10.3]) {
+      const end=frameAt(course,d+6.2);
+      const high=5.6+hash(d+x*12)*2.2;
+      block(mesh,a,end,x-1.66,x+1.66,1.02,1.64,"#9a8890",MAT.concrete);
+      for (const edge of [-1,1]) block(mesh,a,end,x+edge*1.43-.21,x+edge*1.43+.21,1.62,high,"#a3989c",MAT.concrete);
+      block(mesh,a,end,x-1.66,x+1.66,high-.58,high,"#a99ea0",MAT.concrete);
+      cross(mesh,frameAt(course,d-.02),x-1.66,x+1.66,high-.44,high-.21,"#e1a676",MAT.hazard);
+    }
+    crane(mesh,course,d+8,frameAt(course,d+8),1);
+  }
+  if (look===3 && local%48===24) {
+    // Elevated new crossing in sections, with ample clearance under the crane framework.
+    const end=frameAt(course,d+6);
+    for (const x of [-8.1,8.1]) block(mesh,a,end,x-.47,x+.47,0,10.5,"#7b7885",MAT.steel);
+    block(mesh,a,end,-8.8,8.8,9.8,10.63,"#8d7e79",MAT.steel);
+    for (const x of [-7,-3.5,0,3.5,7]) {
+      industrialBrace(mesh,point(a,x-1.7,10.48),point(a,x+1.7,11.82),.14,"#bb9869");
+      cross(mesh,a,x-1.39,x-1.07,9.85,10.18,"#eec38a",MAT.solid,{emit:.55});
+    }
+  }
 }
 
 function airportHangar(mesh,course,d,a,side) {
@@ -4481,18 +5005,84 @@ function airportTower(mesh,a,x,d) {
   roofBeacon(mesh,a,x,18.08,0,.28,.18+hash(d)*.7);
 }
 
-function drawAirport(mesh,course,d,a,side,local) {
-  if (local%76===20 && local+22 < DISTRICT_SIZE) airportHangar(mesh,course,d,a,1);
-  if (local===72 || local===224) airportTower(mesh,a,-12.0,d);
+function airportCargoApron(mesh,course,d,a) {
+  const end=frameAt(course,d+17.4);
+  block(mesh,a,end,8.5,19.4,0,4.3,"#777989",MAT.steel);
+  block(mesh,a,end,8.5,20.1,4.24,5.85,"#808c93",MAT.concrete);
+  block(mesh,a,end,8.13,20.6,5.81,6.25,"#aa8d76",MAT.steel);
+  for (const z of [1.3,6.8,12.4]) {
+    const left=frameAt(course,d+z), right=frameAt(course,d+z+3.74);
+    plane(mesh,left,right,8.46,.1,3.96,"#524e60",MAT.steel);
+    plane(mesh,left,right,8.45,3.44,3.64,"#d9d29e",MAT.solid,{emit:.55});
+    block(mesh,left,right,6.78,8.5,0,.66,"#736b74",MAT.grating);
+  }
+  for (const x of [10,15.14]) cross(mesh,frameAt(course,d-.025),x,x+3.2,5.24,5.76,"#a9c9c7",MAT.windows,{emit:.30});
+}
+
+function airportApproachArray(mesh,course,d,a) {
+  const b = frameAt(course,d+1.3);
+  for (const x of [-21.4,-9.7]) block(mesh,a,b,x-.20,x+.20,3.9,9.45,"#727486",MAT.steel);
+  block(mesh,a,b,-22.3,-8.9,9.1,9.51,"#7a7784",MAT.grating);
+  for (const x of [-21.1,-18.6,-16.1,-13.6,-11.1,-9.3]) {
+    cross(mesh,frameAt(course,d-.042),x-.25,x+.25,9.21,9.42,
+      x < -16 ? "#87c7e7" : "#ecd5a8",MAT.solid,{emit:.88});
+  }
+}
+
+function airportParkedTransport(mesh,a) {
+  const x=-15.6, wing=7.38;
+  const at=z=>({...a,x:a.x+z*a.s,z:a.z+z*a.c});
+  const rings=[[-8,.24,5.56,5.92],[-6.7,1.03,4.95,7.01],[-4.9,1.28,4.9,7.41],
+    [4.2,1.27,5.18,7.36],[7.8,.73,5.53,6.95],[9.2,.19,6.15,6.66]];
+  const shape = ([z,radius,low,high],i) => {
+    const angle=i*Math.PI/3;
+    return point(a,x+radius*Math.sin(angle),(low+high)/2+Math.cos(angle)*(high-low)/2,z);
+  };
+  for (let i=1;i<rings.length;i++) for (let p=0;p<6;p++) {
+    const tint=p<2 || p===5 ? "#b3ada5" : "#716f87";
+    face(mesh,[shape(rings[i-1],p),shape(rings[i],p),shape(rings[i],p+1),shape(rings[i-1],p+1)],tint,MAT.enamel);
+  }
+  for (const side of [-1,1]) {
+    for (const y of [5.78,5.91]) face(mesh,[point(a,x+side*1.0,y,-2.4),point(a,x+side*wing,y,1.4),
+      point(a,x+side*(wing-.10),y,2.39),point(a,x+side*.88,y,1.19)],"#8e8795",MAT.steel);
+    face(mesh,[point(a,x+side*.27,6.73,6.35),point(a,x+side*3,6.83,8.66),point(a,x+side*.26,6.72,8.19)],"#a8a2aa",MAT.steel);
+    face(mesh,[point(a,x+side*.75,6.17,-7.44),point(a,x+side*1.19,6.34,-5.54),point(a,x+side*.86,6.94,-6.01)],
+      "#91b7bd",MAT.glass,{emit:.39});
+    cross(mesh,at(1.8),x+side*(wing-.14)-.11,x+side*(wing-.14)+.11,5.81,6.02,side<0 ? "#eb827c" : "#8bc8b1",
+      MAT.solid,{emit:.83});
+  }
+  for (const [offset,z] of [[0,-5.04],[-.84,.33],[.84,.33]]) {
+    const wheel=x+offset;
+    block(mesh,at(z-.12),at(z+.14),wheel-.09,wheel+.09,4.20,5.25,"#6e697b",MAT.steel);
+    block(mesh,at(z-.32),at(z+.32),wheel-.21,wheel+.21,3.91,4.48,"#454454",MAT.tire);
+  }
+  face(mesh,[point(a,x,6.67,5.18),point(a,x,9.95,7.55),point(a,x,9.59,8.63),point(a,x,6.62,8.81)],
+    "#977184",MAT.enamel);
+}
+
+function drawAirport(mesh,course,d,a,side,local,look=0) {
+  if ((look===0 || look===3) && local%76===20 && local+22<DISTRICT_SIZE) airportHangar(mesh,course,d,a,1);
+  if ((look===0 && (local===72 || local===224)) || (look===2 && local===128)) airportTower(mesh,a,-12,d);
+  if (look===1 && local%44===16 && local<300) airportCargoApron(mesh,course,d,a);
+  if (look===2 && local%48===28) airportApproachArray(mesh,course,d,a);
+  const apronLift=1.16;
+  if (look===3 && (local===88 || local===184 || local===260)) airportParkedTransport(mesh,{...a,y:a.y+apronLift});
   const end = frameAt(course,d+4);
-  ground(mesh,a,end,-29,-6.5,3.9,"#666879",MAT.asphalt);
-  plane(mesh,a,end,-6.5,0,3.9,"#666271",MAT.concrete);
+  if (look===3) {
+    ground(mesh,a,end,-35,-11.15,3.9+apronLift,"#696778",MAT.asphalt);
+    face(mesh,[point(a,-11.15,3.9+apronLift),point(a,-6.58,3.9),point(end,-6.58,3.9),point(end,-11.15,3.9+apronLift)],
+      "#777380",MAT.concrete);
+  } else {
+    ground(mesh,a,end,-29,-6.58,3.9,look===1 ? "#786d72" : "#666879",MAT.asphalt);
+  }
+  plane(mesh,a,end,-6.58,0,3.9,"#666271",MAT.concrete);
   if (local%8!==4) return;
-  for (const x of [-6.85,-19.7]) {
-    block(mesh,a,frameAt(course,d+.24),x-.16,x+.16,3.91,4.49,"#55596a",MAT.steel);
-    cross(mesh,frameAt(course,d-.035),x-.19,x+.19,4.45,4.72,"#96d6f3",MAT.solid,{emit:.72});
-    plane(mesh,a,frameAt(course,d+.26),x+.17,4.45,4.66,"#7cbbc8",MAT.solid,{emit:.58});
-    ground(mesh,a,end,x-.05,x+.05,3.915,"#99adb5",MAT.paint);
+  for (const x of [-6.85,look===3 ? -30.7 : -19.7]) {
+    const y=look===3 ? (x<-11.15 ? apronLift : .07) : 0;
+    block(mesh,a,frameAt(course,d+.24),x-.16,x+.16,3.91+y,4.49+y,"#55596a",MAT.steel);
+    cross(mesh,frameAt(course,d-.035),x-.19,x+.19,4.45+y,4.72+y,look===1 ? "#ffce8c" : "#96d6f3",MAT.solid,{emit:.72});
+    plane(mesh,a,frameAt(course,d+.26),x+.17,4.45+y,4.66+y,"#7cbbc8",MAT.solid,{emit:.58});
+    ground(mesh,a,end,x-.05,x+.05,3.915+y,"#99adb5",MAT.paint);
   }
 }
 
@@ -4516,10 +5106,55 @@ function chargePylon(mesh,a,end,x) {
   }
 }
 
-function drawSubstation(mesh,course,d,a,side,local) {
+function drawSubstationYard(mesh,course,d,a,local,look) {
+  if (look===1 && local%44===16 && local<310) {
+    // Transformer yard: cooling fins, bushings, and a red warning strip.
+    const b=frameAt(course,d+10.2);
+    const base=3.17;
+    block(mesh,a,b,8.1,16.1,.1,base,"#7c7988",MAT.concrete);
+    block(mesh,a,b,8.68,15.3,base,6.4,"#6f788a",MAT.steel);
+    for (let z=0;z<10;z+=.87) {
+      const front=frameAt(course,d+z);
+      const back=frameAt(course,d+z+.15);
+      block(mesh,front,back,8.18,8.76,base+.24,6.1,"#9c8074",MAT.rust);
+    }
+    for (const [x,z] of [[9.8,2],[11.74,6],[13.6,8.1]]) {
+      tank(mesh,a,x,z,6.34,9.27,.28,"#9a7883");
+      for (const y of [7.06,7.53,8,8.47]) tank(mesh,a,x,z,y,y+.13,.65,"#b2928a");
+    }
+    cross(mesh,frameAt(course,d-.05),8.72,15.28,5.91,6.14,"#d28268",MAT.solid,{emit:.55});
+  }
+  if (look===2 && local%44===20) {
+    // Open disconnect yard. Short steel frames split the lower skyline into repeated banks.
+    const f=frameAt(course,d+.85);
+    for (const x of [-10.5,-19.1,10.4,18.9]) {
+      block(mesh,a,f,x-.24,x+.24,0,7.65,"#969fa2",MAT.steel);
+      block(mesh,a,f,x-1.42,x+1.42,7.3,7.68,"#8e8793",MAT.steel);
+      for (const cap of [-1.03,1.03]) tank(mesh,a,x+cap,.37,7.65,8.37,.31,"#b0bbb5");
+      const tip=point(a,x+.69,8.61,4.68);
+      industrialBrace(mesh,point(a,x-.9,8.29,.36),tip,.075,"#b08264");
+      cross(mesh,frameAt(course,d-.032),x-.24,x+.24,6.13,6.37,"#eec078",MAT.solid,{emit:.65});
+    }
+    block(mesh,a,f,-19.36,-10.1,5.99,6.31,"#746e7e",MAT.grating);
+    block(mesh,a,f,10.1,19.36,5.99,6.31,"#746e7e",MAT.grating);
+  }
+  if (look===3 && local%60===28) {
+    // Indoor switching inside masonry relay halls with tall clerestories.
+    const b=frameAt(course,d+18);
+    block(mesh,a,b,-20.6,-8.9,0,7.8,"#69657b",MAT.brick);
+    block(mesh,a,b,-20.9,-8.68,7.7,8.22,"#7e7184",MAT.steel);
+    plane(mesh,a,b,-8.88,5.23,6.75,"#9cc9c7",MAT.windows,{emit:.39});
+    block(mesh,a,frameAt(course,d+5.32),-19.8,-15.5,8.2,11.9,"#7b8191",MAT.steel);
+    cross(mesh,frameAt(course,d-.051),-19.35,-15.94,10.48,11.45,"#80b4c2",MAT.glass,{emit:.59});
+    if (local<200) chargePylon(mesh,a,frameAt(course,d+1.05),13.5);
+  }
+}
+
+function drawSubstation(mesh,course,d,a,side,local,look=0) {
+  if (look) drawSubstationYard(mesh,course,d,a,local,look);
   const x = -11.7;
-  if (local>=24 && local<=312 && local%72===24) chargePylon(mesh,a,frameAt(course,d+1.0),x);
-  if (local>=24 && local<312) {
+  if (look<=1 && local>=24 && local<=312 && local%72===24) chargePylon(mesh,a,frameAt(course,d+1.0),x);
+  if (look<=1 && local>=24 && local<312) {
     const cableHeight = station => 2.35*Math.sin((station-24)%72*Math.PI/72);
     const aDrop = cableHeight(local), bDrop = cableHeight(local+4);
     const b = frameAt(course,d+4);
@@ -4530,7 +5165,7 @@ function drawSubstation(mesh,course,d,a,side,local) {
       }
     }
   }
-  if (local%28===4 && local<312) {
+  if (look===0 && local%28===4 && local<312) {
     block(mesh,a,frameAt(course,d+11),7.4,14.8,0,4.42,"#847f87",MAT.steel);
     for (const z of [1.5,5.2,8.9]) {
       tank(mesh,a,9.2,z,4.39,7.27,.21,"#756b80");
@@ -4612,11 +5247,51 @@ function spillwayDam(mesh,a,d) {
   }
 }
 
-function drawSpillway(mesh,course,d,a,side,local) {
+function spillwayServiceBank(mesh,course,d,a,local,look) {
+  if (look===1 && local%52===12) {
+    // A vertical service gallery echoes the scale of the chute across the road.
+    const b=frameAt(course,d+14.5);
+    block(mesh,a,b,11.4,19.5,0,12.6,"#78828b",MAT.concrete);
+    block(mesh,a,b,10.9,20,12.48,12.88,"#8a8e93",MAT.steel);
+    for (const y of [4.42,7.32,10.22]) {
+      block(mesh,a,b,8.55,11.5,y-.22,y,"#a49d9b",MAT.grating);
+      plane(mesh,a,b,8.61,y+.61,y+.79,"#b6ad9e",MAT.steel);
+      plane(mesh,frameAt(course,d+1.1),frameAt(course,d+13.2),11.36,y+.24,y+1.31,"#e1b886",MAT.windows,{emit:.45});
+    }
+  }
+  if (look===2 && local%44===16) {
+    // Pressure conduits climb between concrete anchor blocks.
+    const b=frameAt(course,d+16.5), dark="#5f687b", body="#66828b";
+    for (const x of [10.1,15.3,19.2]) {
+      const y = 5.68+(x-10.1)*.22;
+      block(mesh,a,b,x-1.2,x+1.2,y-.58,y+.66,body,MAT.steel);
+      block(mesh,a,b,x-.83,x+.83,y+.61,y+.97,body,MAT.steel);
+      block(mesh,a,b,x-.76,x+.76,y-.89,y-.55,dark,MAT.steel);
+      for (const z of [1,8.1,15]) block(mesh,frameAt(course,d+z),frameAt(course,d+z+.7),x-1.33,x+1.33,0,y+1.07,"#87918f",MAT.concrete);
+      cross(mesh,frameAt(course,d-.045),x-.82,x+.82,y-.43,y+.61,"#738181",MAT.grating);
+    }
+  }
+  if (look===3 && local%44===12) {
+    // Stepped rock terraces, with small stone gauge houses on the crest.
+    const b=frameAt(course,d+17.2);
+    block(mesh,a,b,9.2,21.2,0,4.64,"#777873",MAT.brick);
+    block(mesh,a,b,11.68,24.0,4.41,7.58,"#686e68",MAT.concrete);
+    block(mesh,a,b,16.8,27.9,7.27,9.89,"#677269",MAT.brick);
+    if (local%88===12) {
+      const house=frameAt(course,d+4.9);
+      block(mesh,a,house,12.4,16.2,7.56,10.95,"#aaa291",MAT.brick);
+      block(mesh,a,house,12.05,16.55,10.81,11.21,"#726c7c",MAT.steel);
+      cross(mesh,frameAt(course,d-.035),12.8,15.8,8.37,9.91,"#b0cbba",MAT.glass,{emit:.45});
+    }
+  }
+}
+
+function drawSpillway(mesh,course,d,a,side,local,look=0) {
   const b = frameAt(course,d+4);
   const foot = spillwayPoolLevel;
   const bank = x => 6.2+Math.sin(x*.052)*2.35+Math.sin(x*.117)*1.15;
-  ground(mesh,a,b,-55,-5.51,foot,"#386568",MAT.wet,{receive:.20});
+  const water=["#386568","#3c666f","#415c69","#435e58"][look];
+  ground(mesh,a,b,-55,-5.51,foot,water,MAT.wet,{receive:.20});
   for (let i=0;i<3;i++) {
     const x=-13-i*9.4-hash(d+i*93)*5.3;
     ground(mesh,a,frameAt(course,d+1.25+hash(d+i*31)*2),x-.15,x+.22,foot+.026,"#6d999b",MAT.enamel,{emit:.13});
@@ -4625,6 +5300,7 @@ function drawSpillway(mesh,course,d,a,side,local) {
     "#647579",MAT.concrete,{lights:[.7,.75,.91,1.08]});
   if (local===0 || local===324) block(mesh,a,b,-47,-6.01,foot-.12,.25,"#667b80",MAT.concrete);
   if (local===spillwayDamStation) spillwayDam(mesh,a,d);
+  if (look && local<310) spillwayServiceBank(mesh,course,d,a,local,look);
 }
 
 const industrialDistricts = {
@@ -4657,17 +5333,29 @@ function landmarkLetters(mesh,front,word,center,y,cell,ink) {
   }
 }
 
-function arcadeBlock(mesh,course,d,a,side,local) {
-  if (local%28!==12 || local>304) return;
-  const index = Math.floor(local/28);
-  const palette = [["#f481ad","#cf366e","PLAY"],["#aaf8ed","#308e9a","1UP"],["#fad488","#b65373","TILT"]];
-  const [light,accent,word] = palette[index%palette.length];
-  const inner=side*(7.2+hash(d+4)*1.7), outer=inner+side*(6.2+hash(d+5)*2.8);
-  const h=9+hash(d+7)*5, length=12+hash(d+8)*6;
+const arcadeLooks = [
+  {step:28, offset:12, size:[9,5,12,6], walls:"#535064", material:MAT.concrete,
+    signs:[["#f481ad","#cf366e","PLAY"],["#aaf8ed","#308e9a","1UP"],["#fad488","#b65373","TILT"]]},
+  {step:40, offset:16, size:[15,7,15,4], walls:"#414765", material:MAT.steel,
+    signs:[["#84eede","#4c749c","1UP"],["#c5a9fb","#7755ae","PLAY"]]},
+  {step:68, offset:20, size:[9.5,2,26,4], walls:"#5d485a", material:MAT.brick,
+    signs:[["#fa9abd","#bf4a6d","TILT"],["#ffd895","#ac5862","PLAY"]]},
+  {step:20, offset:8, size:[7.4,1.2,11,3], walls:"#6c5660", material:MAT.enamel,
+    signs:[["#ffd27a","#b7784c","1UP"],["#fc9b92","#aa5964","PLAY"],["#d0e3a4","#6d8f7e","TILT"]]}
+];
+
+function arcadeFront(mesh,course,d,a,side,index,look) {
+  const style=arcadeLooks[look];
+  const [light,accent,word]=style.signs[index%style.signs.length];
+  const [height,rise,depth,extra]=style.size;
+  const inner=side*((look===3 ? 6.65 : 7.2)+hash(d+4)*(look===0 ? 1.70 : 1.15));
+  const outer=inner+side*(6.2+hash(d+5)*2.8);
+  const h=height+hash(d+7)*rise, length=depth+hash(d+8)*extra;
   const end=frameAt(course,d+length), front=frameAt(course,d-.03);
-  block(mesh,a,end,inner,outer,0,h,"#535064",MAT.concrete);
+  block(mesh,a,end,inner,outer,0,h,style.walls,style.material);
   plane(mesh,frameAt(course,d+.55),frameAt(course,d+length-.45),inner-side*.06,4.18,h-1.28,"#76a6ba",MAT.windows,{uv:[[0,0],[2.2,0],[2.2,.98],[0,.98]],emit:.28});
-  for (const floor of [4.03,h-1.0,h-.23]) {
+  const floors=look===1 ? [4.03,7.2,10.4,13.6,h-1,h-.23] : [4.03,h-1.0,h-.23];
+  for (const floor of floors) {
     block(mesh,a,end,inner-side*.26,inner+side*.18,floor,floor+.17,accent,MAT.enamel);
     plane(mesh,a,end,inner-side*.273,floor+.034,floor+.11,light,MAT.solid,{emit:.14});
   }
@@ -4677,7 +5365,7 @@ function arcadeBlock(mesh,course,d,a,side,local) {
   cross(mesh,cover,center-1.93,center+1.93,4.91,7.02,accent,MAT.enamel);
   cross(mesh,sign,center-1.73,center+1.73,5.08,6.81,"#271a39",MAT.solid);
   landmarkLetters(mesh,frameAt(course,d-.067),word,center,5.34,.232,light);
-  if (index%2===0) {
+  if (look===1 || (look===0 && index%2===0)) {
     const tower=inner+side*.78;
     block(mesh,frameAt(course,d+2.1),frameAt(course,d+2.63),tower-.56,tower+.56,h-3.2,h+2.66,"#4b3151",MAT.steel);
     for (let cell=0;cell<5;cell++) {
@@ -4685,6 +5373,24 @@ function arcadeBlock(mesh,course,d,a,side,local) {
       cross(mesh,frameAt(course,d+2.081),tower-.42,tower+.42,y,y+.48,cell%2===0 ? light : accent,MAT.solid,{emit:.16});
     }
   }
+  if (look===2 || look===3) {
+    const span=look===2 ? 3.8 : 1.7;
+    for (let z=.18,i=0;z<length-span-.3;z+=span,i++) {
+      const start=frameAt(course,d+z), stop=frameAt(course,d+z+span-.08), edge=inner-side*(look===2 ? .86 : .91);
+      const tint=i%2===0 ? accent : light;
+      face(mesh,[point(start,inner,4.9),point(stop,inner,4.9),point(stop,edge,4.42),point(start,edge,4.42)],tint,MAT.enamel);
+      plane(mesh,start,stop,edge,4.25,4.44,tint,MAT.solid,{emit:.14});
+    }
+  }
+}
+
+function arcadeBlock(mesh,course,d,a,side,local,look=0) {
+  const {step,offset}=arcadeLooks[look];
+  if (local%step!==offset || local>304) return;
+  const index=Math.floor(local/step);
+  const edge=look===1 || look===3 ? (index%2 ? 1 : -1) : side;
+  arcadeFront(mesh,course,d,a,edge,index,look);
+  if (look===2) arcadeFront(mesh,course,d+5,frameAt(course,d+5),-edge,index+1,look);
 }
 
 const firLayers = [[.13,.65,1],[.32,.78,.83],[.53,.89,.65],[.67,1,.51]];
@@ -4707,41 +5413,99 @@ function landmarkFir(mesh,frame,x,z,base,h,radius,turn=0) {
   }
 }
 
-function cedarCut(mesh,course,d,a,side,local) {
-  if (local%12===0 && local<=316) for (const edge of [-1,1]) {
-    const b=frameAt(course,d+12);
-    const level = station => 3.0+hash(station+711+edge*19)*2.8;
-    const near=6.0, far=11.8;
-    const a0=point(a,edge*near,.3), b0=point(b,edge*near,.3);
-    const ar=point(a,edge*far,level(d)), br=point(b,edge*far,level(d+12));
-    face(mesh,[a0,b0,ar],"#42474c",MAT.concrete);
-    face(mesh,[b0,br,ar],"#4c5452",MAT.concrete);
+function landmarkRoof(mesh,from,to,x,half,eaves,ridge,color) {
+  for (const edge of [-1,1]) {
+    face(mesh,[point(from,x,eaves+ridge),point(to,x,eaves+ridge),
+      point(to,x+edge*half,eaves),point(from,x+edge*half,eaves)],color,MAT.steel);
   }
-  if (local%16===4 && local<320) {
-    landmarkFir(mesh,a,side*9.06,0,1.9,9.8+hash(d+52)*5.4,2.5,hash(d+63));
-    landmarkFir(mesh,a,-side*10.4,4,2.3,8.9+hash(d+45)*5.2,2.8,hash(d+21));
-    landmarkFir(mesh,a,side*15.5,7,3.6,11.0+hash(d+9)*4.1,3.1,hash(d+44));
-  }
+  for (const f of [from,to]) face(mesh,[point(f,x-half,eaves),point(f,x+half,eaves),point(f,x,eaves+ridge)],color,MAT.enamel);
 }
 
-function stadiumGrandstand(mesh,course,d,a,side,local) {
+function cedarLookout(mesh,course,d,a,side) {
+  const x=side*10.5, back=frameAt(course,d+5.4);
+  for (const offset of [-1.83,1.83]) {
+    const post=x+offset;
+    for (const z of [0,4.88]) block(mesh,frameAt(course,d+z),frameAt(course,d+z+.45),post-.23,post+.23,2.7,9.8,"#826e65",MAT.rust);
+    face(mesh,[point(a,post,3.4),point(a,post,3.83),point(back,post,8.98),point(back,post,8.55)],"#79685c",MAT.enamel);
+    face(mesh,[point(a,post,8.56),point(a,post,8.99),point(back,post,3.84),point(back,post,3.41)],"#79685c",MAT.enamel);
+  }
+  block(mesh,a,back,x-2.24,x+2.24,8.56,9.2,"#8b7969",MAT.steel);
+  block(mesh,frameAt(course,d+.38),frameAt(course,d+5.03),x-1.87,x+1.87,9.2,12.48,"#705d53",MAT.rust);
+  cross(mesh,frameAt(course,d+.36),x-1.59,x+1.59,10.18,12.05,"#edb77d",MAT.windows,{emit:.64});
+  plane(mesh,frameAt(course,d+.6),frameAt(course,d+4.85),x-side*1.89,10.18,12.05,"#e6b180",MAT.windows,{emit:.49});
+  landmarkRoof(mesh,frameAt(course,d-.42),frameAt(course,d+5.8),x,2.63,12.46,1.5,"#5b6264");
+}
+
+function cedarCut(mesh,course,d,a,side,local,look=0) {
+  if (local%12===0 && local<=316) for (const edge of [-1,1]) {
+    const b=frameAt(course,d+12);
+    const high=look===1 && edge===-1 ? 2.65 : look===2 && edge===1 ? 3.9 : 0;
+    const level=station=>3.0+high+hash(station+711+edge*19)*(look===3 ? 1.0 : 2.8);
+    const near=look===2 ? 6.38 : 6.0, far=look===2 && edge===1 ? 8.2 : 11.8;
+    const a0=point(a,edge*near,.3), b0=point(b,edge*near,.3);
+    const ar=point(a,edge*far,level(d)), br=point(b,edge*far,level(d+12));
+    face(mesh,[a0,b0,ar],look===2 ? "#66615a" : "#42474c",look===2 ? MAT.brick : MAT.concrete);
+    face(mesh,[b0,br,ar],look===2 ? "#625b5d" : "#4c5452",MAT.concrete);
+    if (look) face(mesh,[ar,br,point(b,edge*22,level(d+12)-.4),point(a,edge*22,level(d)-.4)],"#4b5550",MAT.concrete);
+  }
+  if (local%16===4 && local<320) {
+    if (look===1) {
+      landmarkFir(mesh,a,-10.3,0,4.4,16.6+hash(d+52)*4.7,3.2,hash(d+63));
+      landmarkFir(mesh,a,-14.6,6,5.8,15.6+hash(d+21)*4.9,3.9,hash(d+21));
+      if (local%32===4) landmarkFir(mesh,a,11.4,4,3.1,8.2+hash(d+45)*3.2,2.9,hash(d+44));
+    } else if (look===2) {
+      const post=frameAt(course,d+.38);
+      block(mesh,a,post,7.0,7.37,.8,6.4,"#817567",MAT.steel);
+      cross(mesh,frameAt(course,d-.03),6.85,7.54,6.08,6.5,"#e6ba76",MAT.solid,{emit:.61});
+      if (local%32===4) landmarkFir(mesh,a,-11.8,5,4.0,10.8+hash(d+9)*4.1,2.8,hash(d+44));
+    } else if (look===3) {
+      landmarkFir(mesh,a,-10.4,4,2.46,8.4+hash(d+45)*2.9,2.8,hash(d+21));
+      if (local%32===4) landmarkFir(mesh,a,-16.0,7,3.05,11.0+hash(d+9)*3.1,3.1,hash(d+44));
+    } else {
+      landmarkFir(mesh,a,side*9.06,0,1.9,9.8+hash(d+52)*5.4,2.5,hash(d+63));
+      landmarkFir(mesh,a,-side*10.4,4,2.3,8.9+hash(d+45)*5.2,2.8,hash(d+21));
+      landmarkFir(mesh,a,side*15.5,7,3.6,11.0+hash(d+9)*4.1,3.1,hash(d+44));
+    }
+  }
+  if (look===3 && (local===28 || local===172 || local===272)) cedarLookout(mesh,course,d,a,1);
+}
+
+function stadiumGrandstand(mesh,course,d,a,side,local,look=0) {
   const end=frameAt(course,d+25);
   const inner=side*7.3;
   const step=1.37;
-  for (let level=0;level<6;level++) {
+  const rows=look===3 ? 4 : 6;
+  const seatColors=look===1 ? ["#b76974","#6c5aa0"] : look===2 ? ["#68a9a5","#5c7ca2"] : ["#7a9e9a","#bd715e"];
+  for (let level=0;level<rows;level++) {
     const x=inner+side*step*level, y=4.15+level*.66;
     block(mesh,a,end,x,x+side*step,0,y,level%2===0 ? "#888590" : "#6b627a",MAT.concrete);
-    plane(mesh,frameAt(course,d+.64),frameAt(course,d+24.4),x-side*.02,y-.26,y-.08,level%2===0 ? "#7a9e9a" : "#bd715e",MAT.steel);
+    plane(mesh,frameAt(course,d+.64),frameAt(course,d+24.4),x-side*.02,y-.26,y-.08,seatColors[level%2],MAT.steel);
   }
   const back=side*16.62;
-  block(mesh,a,end,side*14.8,back,0,12.4,"#71636f",MAT.concrete);
-  plane(mesh,a,end,side*14.76,9.0,11.37,"#b8a9aa",MAT.windows,{emit:.28});
-  block(mesh,a,end,side*7.32,back,12.37,12.8,"#75758c",MAT.steel);
-  plane(mesh,a,end,side*7.29,12.38,12.62,"#a5c5c0",MAT.solid,{emit:.25});
+  if (look===1) {
+    block(mesh,a,end,side*15.3,back,0,10.25,"#776169",MAT.concrete);
+    plane(mesh,a,end,side*15.27,9.2,10.04,"#e0a26b",MAT.solid,{emit:.32});
+  } else if (look===3) {
+    block(mesh,a,end,side*12.76,side*13.0,0,10.13,"#6a687c",MAT.grating);
+    plane(mesh,a,end,side*12.72,8.39,9.77,"#889591",MAT.grating);
+    for (const rib of [0,8,16,24]) block(mesh,frameAt(course,d+rib),frameAt(course,d+rib+.3),side*12.72,side*13.05,6.1,10.28,"#637888",MAT.steel);
+    return;
+  } else {
+    const roof=look===2 ? 15.7 : 12.4;
+    block(mesh,a,end,side*14.8,back,0,roof,"#71636f",MAT.concrete);
+    plane(mesh,a,end,side*14.76,roof-3.4,roof-1.03,"#b8a9aa",MAT.windows,{emit:.28});
+    block(mesh,a,end,side*7.32,back,roof-.03,roof+.4,"#75758c",MAT.steel);
+    plane(mesh,a,end,side*7.29,roof-.02,roof+.22,"#a5c5c0",MAT.solid,{emit:.25});
+    if (look===2) {
+      block(mesh,a,end,side*9.35,back,9.03,10.5,"#5c6471",MAT.steel);
+      plane(mesh,a,end,side*9.3,9.24,10.31,"#c0c4b0",MAT.windows,{emit:.36});
+    }
+  }
   for (const rib of [0,8,16,24.25]) {
     const front=frameAt(course,d+rib), depth=frameAt(course,d+rib+.43);
-    block(mesh,front,depth,side*14.35,side*14.9,4.3,12.4,"#66616e",MAT.steel);
-    face(mesh,[point(front,side*7.65,12.26),point(front,side*14.4,12.26),point(front,side*14.4,10.5)],"#797484",MAT.steel);
+    const top=look===1 ? 10.3 : look===2 ? 15.7 : 12.4;
+    block(mesh,front,depth,side*14.35,side*14.9,4.3,top,"#66616e",MAT.steel);
+    if (look!==1) face(mesh,[point(front,side*7.65,top-.14),point(front,side*14.4,top-.14),point(front,side*14.4,top-1.9)],"#797484",MAT.steel);
   }
   if (local===52 || local===196) {
     const center=side*11.38, front=frameAt(course,d-.060);
@@ -4750,46 +5514,99 @@ function stadiumGrandstand(mesh,course,d,a,side,local) {
   }
 }
 
-function stadiumRing(mesh,course,d,a,side,local) {
-  if (local%48===4 && local<=300) stadiumGrandstand(mesh,course,d,a,Math.floor(local/48)%3 ? 1 : -1,local);
-  if (local%56!==20 || local>312) return;
-  const x=side*9.05, top=13.6+hash(d+126)*1.9;
+const stadiumStands=[[4,52,100,148,196,244,292],[28,100,172,244],[40,76,112,148,184,220,256],[16,60,180,224,268]];
+
+function stadiumRing(mesh,course,d,a,side,local,look=0) {
+  if (stadiumStands[look].includes(local)) {
+    const near=look===2 ? -1 : look===0 ? (Math.floor(local/48)%3 ? 1 : -1) : 1;
+    stadiumGrandstand(mesh,course,d,a,near,local,look);
+    if (look===1) stadiumGrandstand(mesh,course,d+4,frameAt(course,d+4),-near,local,look);
+  }
+  if (look===3 && (local===36 || local===208)) {
+    const from=frameAt(course,d+1),to=frameAt(course,d+18), x=-10.2;
+    block(mesh,a,to,x-3.6,x+3.6,.05,5.94,"#685e69",MAT.concrete);
+    plane(mesh,from,to,x+3.62,3.76,5.56,"#d8a97c",MAT.windows,{emit:.49});
+    landmarkRoof(mesh,a,to,x,3.88,5.9,1.9,"#697887");
+  }
+  const pitch=look===1 ? 40 : look===3 ? 44 : 56;
+  if (local%pitch!==20 || local>312) return;
+  const edge=look===2 ? 1 : side;
+  const x=edge*(look===2 ? 10.4 : 9.05), top=(look===3 ? 10.6 : 13.6)+hash(d+126)*1.9;
   block(mesh,a,frameAt(course,d+.46),x-.26,x+.26,0,top,"#7a7888",MAT.steel);
   block(mesh,a,frameAt(course,d+.57),x-2.06,x+2.06,top-.22,top+1.72,"#534e61",MAT.steel);
   const lenses=frameAt(course,d-.025);
   for (const row of [0,1]) for (let i=-2;i<=2;i++) {
     const start=x+i*.75-.32,y=top+row*.83;
-    cross(mesh,lenses,start,start+.64,y,y+.69,"#d5e9e5",MAT.solid,{emit:.40});
+    cross(mesh,lenses,start,start+.64,y,y+.69,look===1 ? "#f1d5a8" : "#d5e9e5",MAT.solid,{emit:.40});
   }
 }
 
-function coastProfile(frame,d) {
-  const toe=6.0+hash(d+213)*.9;
-  const ledge=8.6+hash(d+31)*2.1;
-  const top=12.2+hash(d+29)*7.1;
+function coastProfile(frame,d,look) {
+  const setback=look===2 ? 5.7 : look===1 ? 2.7 : 0;
+  const toe=6.0+hash(d+213)*.9+setback;
+  const ledge=8.6+hash(d+31)*2.1+setback;
+  const top=(look===2 ? 8.65 : look===3 ? 19.5 : 12.2)+hash(d+29)*(look===3 ? 3.4 : 7.1);
   return [point(frame,toe,.2),point(frame,toe-.17,4.7+hash(d+18)*.7),point(frame,ledge,top*.62),
     point(frame,ledge+2.5,top),point(frame,ledge+14,top-.78)];
 }
 
-function cliffCoast(mesh,course,d,a,side,local) {
+function coastalSeaStack(mesh,frame,x,z,base,height,radius,key) {
+  const profile=[[0,1.15],[.32,.87],[.73,.66],[1,.41]];
+  const ring=(layer,corner)=>{
+    const [t,width]=profile[layer], angle=corner*Math.PI/3;
+    const r=radius*width*(.84+hash(key+corner%6*7)*.38);
+    return point(frame,x+Math.cos(angle)*r+t*radius*.21,base+t*height,z+Math.sin(angle)*r);
+  };
+  const shade=["#726872","#585565","#72666b","#7a757b","#999086","#8b7b79"];
+  for (let layer=0;layer<3;layer++) for (let i=0;i<6;i++) {
+    face(mesh,[ring(layer,i),ring(layer,i+1),ring(layer+1,i+1),ring(layer+1,i)],shade[i],MAT.concrete);
+  }
+  for (let i=1;i<5;i++) face(mesh,[ring(3,0),ring(3,i),ring(3,i+1)],"#8f817c",MAT.concrete);
+}
+
+function coastLantern(mesh,course,d,a,x,height,tint) {
+  tank(mesh,a,x,1.2,-.08,1.4,3.2,"#656275");
+  tank(mesh,a,x,1.2,1.4,height*.44,1.53,"#b2aca8");
+  tank(mesh,a,x,1.2,height*.44,height*.62,1.46,tint);
+  tank(mesh,a,x,1.2,height*.62,height*.84,1.4,"#ded0b5");
+  tank(mesh,a,x,1.2,height*.84,height*.88,1.72,"#765b60");
+  tank(mesh,a,x,1.2,height*.87,height,1.13,"#aa886a");
+  cross(mesh,frameAt(course,d-.02),x-.60,x+.60,height*.9,height*.97,"#ffe0a1",MAT.solid,{emit:.59});
+  tank(mesh,a,x,1.2,height-.01,height+.34,1.31,"#845b65");
+}
+
+function cliffCoast(mesh,course,d,a,side,local,look=0) {
   if (local%8===0 && local<=320) {
-    const near=coastProfile(a,d), far=coastProfile(frameAt(course,d+8),d+8);
-    const facets=[["#6c6466","#534b55"],["#8b7772","#746771"],["#746267","#605764"],["#64626a","#595862"]];
+    const near=coastProfile(a,d,look), far=coastProfile(frameAt(course,d+8),d+8,look);
+    const facets=look===3 ? [["#77716c","#585461"],["#827468","#716568"],["#938475","#746768"],["#6c6870","#5d6067"]] :
+      [["#6c6466","#534b55"],["#8b7772","#746771"],["#746267","#605764"],["#64626a","#595862"]];
     for (const [index,[lit,shadow]] of facets.entries()) {
       face(mesh,[near[index],far[index],near[index+1]],lit,MAT.concrete);
       face(mesh,[far[index],far[index+1],near[index+1]],shadow,MAT.concrete);
     }
   }
-  if (local===48 || local===216) {
-    const x=local===48 ? -14.2 : -19.9;
-    tank(mesh,a,x,1.2,-.08,1.4,3.2,"#656275");
-    tank(mesh,a,x,1.2,1.4,3.9,1.53,"#b2aca8");
-    tank(mesh,a,x,1.2,3.9,5.5,1.46,"#a25c58");
-    tank(mesh,a,x,1.2,5.5,7.45,1.4,"#ded0b5");
-    tank(mesh,a,x,1.2,7.45,7.8,1.72,"#765b60");
-    tank(mesh,a,x,1.2,7.72,8.89,1.13,"#aa886a");
-    cross(mesh,frameAt(course,d-.02),x-.60,x+.60,8.0,8.63,"#ffe0a1",MAT.solid,{emit:.42});
-    tank(mesh,a,x,1.2,8.88,9.23,1.31,"#845b65");
+  if (look===0 && (local===48 || local===216)) coastLantern(mesh,course,d,a,local===48 ? -14.2 : -19.9,8.89,"#a25c58");
+  if (look===1 && (local===52 || local===156 || local===252)) {
+    coastalSeaStack(mesh,a,-26,0,-.15,10.4+hash(d+18)*7.05,4.6,d);
+    coastalSeaStack(mesh,a,-33.7,7,-.15,7.3+hash(d+47)*4.0,5.6,d+37);
+    coastalSeaStack(mesh,a,-23.5,10,-.15,4.7+hash(d+141)*3.4,2.6,d+86);
+  }
+  if (look===2 && (local===60 || local===228)) {
+    const x=local===60 ? -20.8 : -23.4;
+    coastalSeaStack(mesh,a,x,1,-.32,1.65,5.8,d);
+    coastLantern(mesh,course,d,a,x,13.4,"#608188");
+    block(mesh,a,frameAt(course,d+6.15),x+2.12,x+5.60,-.06,3.43,"#8a8c89",MAT.concrete);
+    landmarkRoof(mesh,a,frameAt(course,d+6.34),x+3.86,2.12,3.36,1.29,"#626e80");
+  }
+  if (look===3 && (local===32 || local===128 || local===176 || local===272)) {
+    const x=7.28, end=frameAt(course,d+14.2);
+    for (const y of [4.1,7.3,10.5]) {
+      block(mesh,a,end,x+y*.24,x+y*.32+1.8,y-.25,y,"#767578",MAT.steel);
+      plane(mesh,a,end,x+y*.24-.03,y+.42,y+.55,"#b2a17d",MAT.steel);
+    }
+    for (const z of [0,7,14.0]) {
+      block(mesh,frameAt(course,d+z),frameAt(course,d+z+.42),x+.5,x+.92,.12,10.86,"#74717a",MAT.steel);
+    }
   }
 }
 
@@ -4814,26 +5631,63 @@ function shrineGate(mesh,course,d,a,center,half,base) {
   }
 }
 
-function hillsideShrine(mesh,course,d,a,side,local) {
-  if (local===44 || local===220) shrineGate(mesh,course,d,a,0,6.42,.04);
-  if (local%44===20 && local<=304) {
-    const inner=side*7.22, outer=side*17.7;
-    const end=frameAt(course,d+13.8);
-    block(mesh,a,end,inner,outer,0,3.66,"#6b6771",MAT.concrete);
-    for (let step=0;step<3;step++) {
-      block(mesh,frameAt(course,d+2+step*.42),end,inner+side*(1.65+step*.48),outer,3.63,3.93+step*.30,"#7c7177",MAT.concrete);
+function shrineLantern(mesh,course,d,x,y,color) {
+  const front=frameAt(course,d), end=frameAt(course,d+.66);
+  block(mesh,front,end,x-.18,x+.18,y,y+1.56,"#99918f",MAT.concrete);
+  block(mesh,front,end,x-.43,x+.43,y+1.47,y+1.61,"#b2a296",MAT.concrete);
+  block(mesh,front,end,x-.34,x+.34,y+1.61,y+2.03,"#726770",MAT.concrete);
+  block(mesh,frameAt(course,d-.023),frameAt(course,d+.686),x-.348,x+.348,y+1.69,y+1.94,color,MAT.glass,{emit:.45});
+  landmarkRoof(mesh,frameAt(course,d-.13),frameAt(course,d+.79),x,.58,y+1.99,.49,"#867987");
+}
+
+function shrineTemple(mesh,course,d,a,side) {
+  const x=side*13.4, end=frameAt(course,d+18.4);
+  block(mesh,a,end,x-4.32,x+4.32,3.35,4.25,"#786c74",MAT.brick);
+  block(mesh,a,end,x-3.65,x+3.65,4.25,8.45,"#8c6d66",MAT.enamel);
+  for (const offset of [-2.8,-1.1,1.1,2.8]) {
+    cross(mesh,frameAt(course,d-.036),x+offset-.65,x+offset+.65,5.25,7.98,"#dbb28a",MAT.windows,{emit:.45});
+  }
+  for (const z of [1.2,3.4,8.35,13.3,17.67]) {
+    const post=frameAt(course,d+z), stop=frameAt(course,d+z+.16);
+    plane(mesh,post,stop,x-side*3.67,4.25,8.4,"#ae645b",MAT.enamel);
+    plane(mesh,stop,frameAt(course,d+z+1.1),x-side*3.68,5.2,7.86,"#d1ab87",MAT.glass,{emit:.36});
+  }
+  const front=frameAt(course,d-.68), back=frameAt(course,d+19.08);
+  landmarkRoof(mesh,front,back,x,5.27,8.35,2.26,"#4b5261");
+  landmarkRoof(mesh,frameAt(course,d+2.15),frameAt(course,d+16.24),x,3.92,9.65,2.45,"#626777");
+}
+
+const shrineGateStations=[[44,220],[40,60,84,204,228,252],[44,232],[64,204]];
+
+function hillsideShrine(mesh,course,d,a,side,local,look=0) {
+  if (shrineGateStations[look].includes(local)) shrineGate(mesh,course,d,a,0,look===1 ? 6.8 : 6.42,.04);
+  if (look===3 && local%12===4 && local<=316) {
+    const end=frameAt(course,d+11.69);
+    for (const edge of [-1,1]) {
+      block(mesh,a,end,edge*6.56,edge*11.1,0,3.48,"#796d72",MAT.brick);
+      shrineLantern(mesh,course,d+.69,edge*7.28,3.48,edge>0 ? "#f4c399" : "#e5a49b");
+      if (local%36===4) landmarkFir(mesh,a,edge*11.84,4.3,2.85,8.7+hash(d+81)*2.5,2.5,hash(d+142));
     }
-    const x=side*8.62, lantern=frameAt(course,d+.65), back=frameAt(course,d+1.31);
-    block(mesh,lantern,back,x-.18,x+.18,3.65,5.21,"#99918f",MAT.concrete);
-    block(mesh,lantern,back,x-.43,x+.43,5.12,5.26,"#b2a296",MAT.concrete);
-    block(mesh,lantern,back,x-.34,x+.34,5.26,5.68,"#726770",MAT.concrete);
-    cross(mesh,frameAt(course,d+.62),x-.25,x+.25,5.31,5.62,"#fed5a6",MAT.solid,{emit:.36});
-    face(mesh,[point(lantern,x-.58,5.64),point(lantern,x+.58,5.64),point(lantern,x,6.13)],"#867987",MAT.concrete);
-    landmarkFir(mesh,a,side*16.0,7,4.3,7.8+hash(d+81)*2.8,2.5,hash(d+142));
+    return;
+  }
+  const interval=look===1 ? 32 : look===2 ? 60 : 44;
+  if (local%interval===20 && local<=304) {
+    const edge=look===1 ? 1 : look===2 ? -1 : side;
+    const inner=edge*7.22, outer=edge*17.7, end=frameAt(course,d+13.8);
+    block(mesh,a,end,inner,outer,0,3.66,"#6b6771",MAT.concrete);
+    const steps=look===1 ? 6 : 3;
+    const tread=look===1 ? .53 : .48, rise=look===1 ? .42 : .30;
+    for (let step=0;step<steps;step++) {
+      block(mesh,frameAt(course,d+2+step*.42),end,inner+edge*(1.65+step*tread),outer,3.63,3.93+step*rise,
+        look===1 ? "#8c776e" : "#7c7177",MAT.concrete);
+    }
+    shrineLantern(mesh,course,d+.65,edge*8.62,3.65,"#fed5a6");
+    if (look===2 && local<284) shrineTemple(mesh,course,d,a,edge);
+    else landmarkFir(mesh,a,edge*16.0,7,4.3,7.8+hash(d+81)*2.8,2.5,hash(d+142));
   }
 }
 
-function marinaBoat(mesh,course,d,a,x,hull) {
+function marinaBoat(mesh,course,d,a,x,hull,sail) {
   const stern=[0,1.05,.81], beam=[5,1.32,1.03], prow=[9.8,0,1.39];
   const hullEdge=([z,radius,y],side) => point(a,x+radius*side,y,z);
   const keel=([z,radius,y],side) => point(a,x+radius*side*.53,y-.95,z);
@@ -4847,6 +5701,15 @@ function marinaBoat(mesh,course,d,a,x,hull) {
   face(mesh,[hullEdge(stern,-1),hullEdge(stern,1),hullEdge(beam,1),hullEdge(beam,-1)],"#c4b19b",MAT.paint);
   face(mesh,[hullEdge(beam,-1),hullEdge(beam,1),hullEdge(prow,1)],"#d4c2ac",MAT.paint);
 
+  if (sail) {
+    const mast=frameAt(course,d+5.1), back=frameAt(course,d+5.33);
+    const top=7.2+hash(d+55)*1.7;
+    block(mesh,mast,back,x-.087,x+.087,1.02,top,"#9a9b9d",MAT.steel);
+    face(mesh,[point(a,x,top,5.18),point(a,x+.56,1.66,5.36),point(a,x+2.2,1.91,1.72)],sail,MAT.enamel);
+    face(mesh,[point(a,x,top-.17,5.2),point(a,x+1.59,1.81,2.53),point(a,x+2.2,1.91,1.72)],"#aa9ea1",MAT.enamel);
+    face(mesh,[point(a,x,top-1.53,5.23),point(a,x-.49,1.72,7.1),point(a,x+.15,1.48,8.64)],"#e2d7bb",MAT.enamel);
+    return;
+  }
   const front=frameAt(course,d+2.5), back=frameAt(course,d+5.6);
   block(mesh,front,back,x-.73,x+.73,.79,2.42,"#c6beb0",MAT.enamel);
   block(mesh,frameAt(course,d+2.23),frameAt(course,d+5.88),x-.94,x+.94,2.37,2.58,"#568785",MAT.steel);
@@ -4856,44 +5719,70 @@ function marinaBoat(mesh,course,d,a,x,hull) {
   cross(mesh,frameAt(course,d+4.09),x-.18,x+.18,3.82,3.99,"#ffd3a0",MAT.solid,{emit:.29});
 }
 
-function marinaTerminal(mesh,course,d,a) {
-  const x0=-14.2, x1=-7.02, roof=6.8;
-  const end=frameAt(course,d+17.3);
-  block(mesh,a,end,x0,x1,0,roof,"#808c8a",MAT.concrete);
-  plane(mesh,frameAt(course,d+.95),frameAt(course,d+16.7),x1+.034,3.85,6.19,"#b4b0a4",MAT.windows,
+function marinaTerminal(mesh,course,d,a,look) {
+  const [x0,x1,roof,length,main,trim,word]=[
+    [-14.2,-7.02,6.8,17.3,"#808c8a","#528d86","FERRY"],
+    [-14.1,-7.3,8.2,14.4,"#969185","#737995","PIER"],
+    [-14.5,-6.85,6.75,24.1,"#997e74","#a27362","PIER"],
+    [-15.1,-7.55,9.5,20.2,"#707c86","#65878d","PORT"]
+  ][look];
+  const end=frameAt(course,d+length);
+  block(mesh,a,end,x0,x1,0,roof,main,look===2 ? MAT.brick : MAT.concrete);
+  plane(mesh,frameAt(course,d+.95),frameAt(course,d+length-.60),x1+.034,roof-2.95,roof-.61,"#b4b0a4",MAT.windows,
     {emit:.28,uv:[[0,0],[2.8,0],[2.8,.98],[0,.98]]});
-  block(mesh,a,end,x0-.15,-5.95,roof-.1,roof+.23,"#528d86",MAT.steel);
-  for (const [index,canopy] of [0,4.04,8.08,12.12].entries()) {
+  block(mesh,a,end,x0-.15,-6.1,roof-.1,roof+.23,trim,MAT.steel);
+  if (look===1 || look===2) landmarkRoof(mesh,a,end,(x0+x1)*.5,(x1-x0)*.59,roof,look===1 ? 2.2 : 1.25,trim);
+  if (look===3) {
+    const back=frameAt(course,d+6.2), front=frameAt(course,d+2.38);
+    block(mesh,front,back,-12.55,-8.81,roof,roof+4.1,"#596978",MAT.steel);
+    cross(mesh,frameAt(course,d+2.35),-12.32,-9.07,roof+1.25,roof+3.47,"#c7d7b8",MAT.windows,{emit:.51});
+    block(mesh,front,back,-12.78,-8.64,roof+4.03,roof+4.42,trim,MAT.steel);
+  }
+  if (look!==3) for (let canopy=0,index=0;canopy+3.73<length;canopy+=4.04,index++) {
     const panel=frameAt(course,d+canopy+.10),tip=frameAt(course,d+canopy+3.73);
-    face(mesh,[point(panel,x1,5.31),point(panel,-5.84,4.87),point(tip,-5.84,4.87),point(tip,x1,5.31)],
-      index%2===0 ? "#548e86" : "#cebd9f",MAT.steel);
+    face(mesh,[point(panel,x1,5.31),point(panel,-6.04,4.87),point(tip,-6.04,4.87),point(tip,x1,5.31)],
+      index%2===0 ? trim : "#cebd9f",MAT.steel);
   }
   block(mesh,frameAt(course,d-.054),frameAt(course,d+.48),-10.88,-6.02,4.85,6.98,"#3d605f",MAT.steel);
-  cross(mesh,frameAt(course,d-.07),-10.78,-6.12,5.03,6.81,"#5c8d82",MAT.enamel);
-  landmarkLetters(mesh,frameAt(course,d-.086),"FERRY",-8.45,5.36,.218,"#fff0c4");
+  cross(mesh,frameAt(course,d-.07),-10.78,-6.12,5.03,6.81,trim,MAT.enamel);
+  landmarkLetters(mesh,frameAt(course,d-.086),word,-8.45,5.36,.218,"#fff0c4");
 }
 
-function tideMarina(mesh,course,d,a,side,local) {
-  if (local===8 || local===160 || local===264) marinaTerminal(mesh,course,d,a);
-  if (local%32===4 && local<320) {
+const marinaTerminals=[[8,160,264],[28,214],[16,64,148,244,284],[40,172,276]];
+
+function tideMarina(mesh,course,d,a,side,local,look=0) {
+  if (marinaTerminals[look].includes(local)) marinaTerminal(mesh,course,d,a,look);
+  if (local%(look===1 ? 48 : 32)===4 && local<320) {
     const x=6.72, end=frameAt(course,d+.20);
     block(mesh,a,end,x-.11,x+.11,.02,4.48,"#535b61",MAT.steel);
     block(mesh,a,frameAt(course,d+.36),x-.22,x+.22,4.22,4.63,"#67767b",MAT.enamel);
     cross(mesh,frameAt(course,d-.04),x-.155,x+.155,4.27,4.53,"#e5cfad",MAT.solid,{emit:.49});
   }
+  if (look===3 && (local===56 || local===188 || local===288)) {
+    const deck=frameAt(course,d+14), x=22.1;
+    block(mesh,a,deck,x,x+6.1,-.54,1.06,"#73717a",MAT.steel);
+    block(mesh,a,deck,x+1.09,x+1.63,.91,10.4,"#826f69",MAT.steel);
+    block(mesh,a,frameAt(course,d+.63),x-.07,x+5.71,10.35,10.89,"#9a806b",MAT.hazard);
+    face(mesh,[point(a,x+.97,5.7),point(a,x+1.56,5.79),point(a,x+5.83,10.62),point(a,x+5.09,10.62)],"#948477",MAT.steel);
+    cross(mesh,frameAt(course,d-.034),x+.92,x+1.72,10.61,11,"#ffab6f",MAT.solid,{emit:.6});
+  }
   if (local%56===20 && local<=300) {
     const end=frameAt(course,d+18.8), dock=frameAt(course,d+3.0);
-    block(mesh,a,dock,5.86,16.85,-.50,.29,"#827973",MAT.steel);
-    block(mesh,a,end,14.31,16.85,-.38,.30,"#776a65",MAT.steel);
+    const left=look===0 ? 14.31 : look===1 ? 19.6 : 18.2;
+    const right=left+(look===2 ? 4.04 : 2.54);
+    if (local!==132 || look===0) block(mesh,a,dock,5.86,right,-.50,.29,look===2 ? "#977864" : "#827973",look===2 ? MAT.rust : MAT.steel);
+    block(mesh,a,end,left,right,-.38,.30,look===2 ? "#94776b" : "#776a65",look===2 ? MAT.rust : MAT.steel);
     for (const p of [1.6,9.4,16.4]) {
       const from=frameAt(course,d+p), to=frameAt(course,d+p+.23);
-      for (const x of [14.39,16.72]) {
+      for (const x of [left+.08,right-.13]) {
         block(mesh,from,to,x-.16,x+.16,-.6,.95,"#616876",MAT.steel);
         block(mesh,from,to,x-.163,x+.163,.67,.87,"#c59265",MAT.hazard);
       }
     }
-    marinaBoat(mesh,course,d+4.1,frameAt(course,d+4.1),12.48,local%112<56 ? "#65908c" : "#9d615c");
-    if (local%112<56) marinaBoat(mesh,course,d+6.0,frameAt(course,d+6.0),19.01,"#817d95");
+    const primary=look ? right+1.68 : 12.48;
+    const craft=local%112<56 ? "#65908c" : "#9d615c";
+    marinaBoat(mesh,course,d+4.1,frameAt(course,d+4.1),primary,craft,look===1 ? "#ddd2aa" : null);
+    if (local%112<56) marinaBoat(mesh,course,d+6.0,frameAt(course,d+6.0),look ? right+6.08 : 19.01,"#817d95",look===1 ? "#d9a9a2" : null);
   }
 }
 
@@ -4905,11 +5794,13 @@ const hillsideCatBalconies = [
   {station:144, x:6.55, height:8.00},
   {station:224, x:6.55, height:10.90}
 ];
-const hillsideBuildings = new Map([
-  [12,3], [32,4], [56,5], [84,5], [116,4], [136,6], [156,5],
-  [196,6], [216,6], [236,5], [272,5], [292,4], [308,3]
-]);
-const hillsideStairs = new Map([[100,4],[176,5],[252,5]]);
+const hillsideBlocks = [
+  {buildings:[[12,3],[32,4],[56,5],[84,5],[116,4],[136,6],[156,5],[196,6],[216,6],[236,5],[272,5],[292,4],[308,3]], stairs:[4,5,5]},
+  {buildings:[[16,3],[56,3],[84,4],[120,3],[136,4],[160,3],[196,4],[216,5],[236,4],[276,3],[308,3]], stairs:[3,4,4], wall:["#a88066","#ccb18d","#705954","#a46957"], material:MAT.brick, lamp:"#ffd59c"},
+  {buildings:[[12,4],[32,3],[56,5],[84,5],[116,5],[136,5],[156,4],[196,4],[216,5],[232,4],[272,5],[288,5],[308,4]], stairs:[4,4,4], wall:["#98a1a3","#c0c1b0","#5c6376","#678a9b"], material:MAT.enamel, lamp:"#f4c5a0"},
+  {buildings:[[28,7],[56,8],[84,6],[136,8],[156,7],[192,8],[216,8],[236,6],[272,7],[300,8]], stairs:[5,6,6], wall:["#8f8994","#a8a9bf","#56556a","#716b84"], material:MAT.concrete, lamp:"#9fd9ec"}
+].map(layout=>({...layout,buildings:new Map(layout.buildings)}));
+const hillsideStairStations = [100,176,252];
 const hillsideWalls = [
   ["#967667","#b39580","#65565c","#985f55"],
   ["#7e8282","#a3a399","#555a67","#55736e"],
@@ -4930,8 +5821,8 @@ function hillsideAxis(anchor) {
   return z=>({...anchor,x:anchor.x+z*anchor.s,z:anchor.z+z*anchor.c});
 }
 
-function hillsideLaundry(mesh,at,base,offset,seed) {
-  const x=6.72, spans=[offset,offset+1.35,offset+2.8];
+function hillsideLaundry(mesh,at,base,offset,seed,x=6.72) {
+  const spans=[offset,offset+1.35,offset+2.8];
   for (const [i,z] of spans.entries()) {
     const pin=at(z), y=base+1.73;
     if (i!==1) plane(mesh,pin,at(z+.067),x,base+.84,y+.01,"#687071",MAT.steel);
@@ -4972,13 +5863,15 @@ function hillsideEndWindows(mesh,at,base,seed) {
   }
 }
 
-function hillsideBalcony(mesh,at,base,accent,cat) {
+function hillsideBalcony(mesh,at,base,accent,cat,look) {
   block(mesh,at(-7.15),at(7.15),6.42,8.53,base-.24,base,"#978674",MAT.concrete);
   plane(mesh,at(-7.12),at(7.12),6.41,base-.17,base-.045,accent,MAT.enamel);
   const spans=cat ? [[-7.01,-.86],[.86,7.01]] : [[-7.01,7.01]];
   for (const [from,to] of spans) {
     for (const y of [base+.27,base+.96]) plane(mesh,at(from),at(to),6.45,y,y+.077,"#53515b",MAT.enamel);
-    const gaps=Math.ceil((to-from)/.77);
+    if (look===2) plane(mesh,at(from),at(to),6.48,base+.23,base+.79,"#6e939e",MAT.grating);
+    if (look===3) plane(mesh,at(from),at(to),6.48,base+.33,base+.87,"#8b8199",MAT.concrete);
+    const gaps=Math.ceil((to-from)/(look===3 ? 1.55 : .77));
     for (let i=0;i<=gaps;i++) {
       const z=from+(to-from)*i/gaps;
       plane(mesh,at(z-.034),at(z+.034),6.46,base+.03,base+1.02,"#5d555c",MAT.enamel);
@@ -4991,19 +5884,61 @@ function hillsideBalcony(mesh,at,base,accent,cat) {
   }
 }
 
-function hillsideApartmentBlock(mesh,anchor,local,storeys) {
+function hillsidePlanter(mesh,at,base,z,accent) {
+  block(mesh,at(z-.65),at(z+.65),6.53,7.10,base+.040,base+.36,accent,MAT.brick);
+  for (let i=0;i<4;i++) {
+    const location=z+(i-1.5)*.265, x=6.69+hash(z*31+i)*.18;
+    const y=base+.52+hash(i*41+z)*.30;
+    face(mesh,[point(at(location-.18),x,base+.29),point(at(location+.17),x-.13,base+.30),
+      point(at(location+.04),x+.16,y)],i%2 ? "#8a9c70" : "#667b58",MAT.enamel);
+    face(mesh,[point(at(location-.11),x+.27,base+.32),point(at(location+.10),x-.21,base+.34),
+      point(at(location-.045),x+.10,y+.11)],i%2 ? "#647f5d" : "#9aa675",MAT.enamel);
+  }
+}
+
+function hillsideRoofDetail(mesh,at,top,look,accent) {
+  if (look===1) {
+    for (const x of [8.9,11.65]) for (const z of [-6.12,1.75]) {
+      block(mesh,at(z),at(z+.15),x,x+.15,top+.39,top+2.38,"#846858",MAT.enamel);
+    }
+    for (let z=-6.24;z<=1.92;z+=.84) {
+      block(mesh,at(z),at(z+.22),8.83,11.92,top+2.26,top+2.41,"#8f745e",MAT.enamel);
+    }
+    plane(mesh,at(-6.13),at(1.87),8.99,top+2.18,top+2.38,"#9b8a71",MAT.steel);
+  } else if (look===2) {
+    for (const z of [-5.82,2.88]) {
+      block(mesh,at(z),at(z+.46),8.52,9.06,top+.38,top+1.66,"#565e72",MAT.steel);
+    }
+    plane(mesh,at(-5.86),at(3.28),8.58,top+1.44,top+1.60,accent,MAT.steel);
+    for (const z of [-4.9,-.78,1.9]) hillsideLaundry(mesh,at,top+.40,z,Math.floor(top),8.77);
+  } else if (look===3) {
+    for (const z of [-4.26,3.24]) {
+      for (const x of [9.01,10.98]) {
+        block(mesh,at(z-.38),at(z+.37),x,x+.16,top+.38,top+1.55,"#59566a",MAT.steel);
+      }
+      block(mesh,at(z-1.26),at(z+1.28),8.68,11.40,top+1.49,top+3.91,"#7d768c",MAT.steel);
+      block(mesh,at(z-1.27),at(z+1.29),8.65,11.42,top+3.70,top+3.93,"#aca1aa",MAT.rust);
+      cross(mesh,at(z-1.274),8.88,9.35,top+1.78,top+3.54,"#a6a1b0",MAT.enamel);
+    }
+  }
+}
+
+function hillsideApartmentBlock(mesh,anchor,local,storeys,look) {
   const at=hillsideAxis(anchor), top=hillsideFloor(storeys);
   const variant=Math.floor(local/12)%hillsideWalls.length;
-  const [main,soft,shade,accent]=hillsideWalls[variant];
+  const style=hillsideBlocks[look];
+  const [main,soft,shade,accent]=style.wall || hillsideWalls[variant];
   const cat=hillsideCatBalconies.find(ledge=>ledge.station===local+8);
-  block(mesh,at(-7.62),at(7.62),8.39,16.1,-1.55,top,main,variant===0 ? MAT.brick : MAT.concrete);
+  block(mesh,at(-7.62),at(7.62),8.39,16.1,-1.55,top,main,style.material ?? (variant===0 ? MAT.brick : MAT.concrete));
   block(mesh,at(-7.61),at(7.61),8.31,16.15,-.57,2.03,shade,MAT.brick);
   for (let level=0;level<storeys;level++) {
     const base=hillsideFloor(level), décor=Math.floor(local/4)+level*3;
     hillsideEndWindows(mesh,at,base,décor);
-    hillsideFacadeWindows(mesh,at,base,décor,shade);
-    hillsideBalcony(mesh,at,base,accent,cat && Math.abs(cat.height-base-.06)<.01);
+    hillsideFacadeWindows(mesh,at,base,décor+look,shade);
+    hillsideBalcony(mesh,at,base,accent,cat && Math.abs(cat.height-base-.06)<.01,look);
     if ((level+variant)%3!==0 && level<storeys-1) hillsideLaundry(mesh,at,base,1.78,décor);
+    if (look===1) for (const z of [-4.87,4.88]) hillsidePlanter(mesh,at,base,z,accent);
+    if (look===2 && level<storeys-1) hillsideLaundry(mesh,at,base,-5.14,décor+2);
     if ((level+variant)%2===0) block(mesh,at(-6.67),at(-6.05),7.58,8.18,base+.34,base+.76,soft,MAT.grating);
     block(mesh,at(-6.72),at(-5.56),6.53,6.91,base+.01,base+.27,accent,MAT.brick);
   }
@@ -5014,13 +5949,17 @@ function hillsideApartmentBlock(mesh,anchor,local,storeys) {
     cross(mesh,at(4.8),11.32,11.44,top+.31,top+2.66,"#62616e",MAT.steel);
     cross(mesh,at(4.8),10.17,12.31,top+2.24,top+2.36,"#62616e",MAT.steel);
   }
+  if (look===3) for (const z of [-6.70,-2.53,1.50,6.93]) {
+    block(mesh,at(z-.14),at(z+.18),8.13,8.53,.16,top+.25,accent,MAT.concrete);
+  }
+  hillsideRoofDetail(mesh,at,top,look,accent);
 }
 
-function hillsideStairwell(mesh,anchor,storeys) {
+function hillsideStairwell(mesh,anchor,storeys,look) {
   const at=hillsideAxis(anchor);
   const foundation=2.14, bottomX=6.42, topX=13.23;
   const lastLanding=foundation+storeys*2.9, roof=lastLanding+2.48;
-  const posts="#6d656d", concrete="#a09788", tread="#8a8582", rail="#77635e", amber="#ffca85";
+  const posts="#6d656d", concrete="#a09788", tread="#8a8582", rail="#77635e", amber=hillsideBlocks[look].lamp || "#ffca85";
   block(mesh,at(-4.3),at(4.15),bottomX,topX,-1.5,foundation,posts,MAT.brick);
   block(mesh,at(3.80),at(4.38),bottomX,topX,foundation,roof,concrete,MAT.concrete);
   for (const x of [bottomX,topX-.42]) {
@@ -5056,18 +5995,29 @@ function hillsideStairwell(mesh,anchor,storeys) {
   block(mesh,at(-4.41),at(4.51),6.32,13.36,roof-.26,roof,concrete,MAT.concrete);
 }
 
-function drawHillsideApartments(mesh,course,d,a,side,local) {
-  const storeys=hillsideBuildings.get(local);
-  const flights=hillsideStairs.get(local);
-  if (storeys) hillsideApartmentBlock(mesh,frameAt(course,d+8),local,storeys);
-  if (flights) hillsideStairwell(mesh,frameAt(course,d+4),flights);
-  if (local%44===28) {
+function drawHillsideApartments(mesh,course,d,a,side,local,look=0) {
+  const layout=hillsideBlocks[look];
+  const storeys=layout.buildings.get(local);
+  const flights=layout.stairs[hillsideStairStations.indexOf(local)];
+  if (storeys) hillsideApartmentBlock(mesh,frameAt(course,d+8),local,storeys,look);
+  if (flights) hillsideStairwell(mesh,frameAt(course,d+4),flights,look);
+  if (local%44===28 && look!==1) {
     const back=frameAt(course,d+14), end=frameAt(course,d+24);
     ground(mesh,a,back,-30,-13,.75,"#515750",MAT.concrete);
     ground(mesh,a,end,-35,-21,2.04,"#4c4e53",MAT.concrete);
     plane(mesh,a,end,-21,.66,2.04,"#657069",MAT.brick);
-    block(mesh,back,end,-32,-23,1.98,6.5+hash(d+67)*3.7,"#696473",MAT.concrete);
+    block(mesh,back,end,-32,-23,1.98,look===3 ? 12.1+hash(d+67)*7.8 : 6.5+hash(d+67)*3.7,"#696473",MAT.concrete);
     plane(mesh,frameAt(course,d+15),frameAt(course,d+23),-22.985,4.4,5.75,"#b69c8b",MAT.windows,{emit:.23});
+  }
+  if (look===1 && (local===36 || local===112 || local===188 || local===260)) {
+    const at=hillsideAxis(frameAt(course,d+8));
+    block(mesh,at(-7),at(7),-28,-16,-.02,2.2,"#7e7467",MAT.brick);
+    for (let z=-5;z<=5;z+=5) for (const x of [-24,-19]) {
+      const base=eventFrame(at(z),x,0);
+      block(mesh,at(z-.17),at(z+.18),x-.15,x+.17,2.1,5.17,"#8a7363",MAT.rust);
+      face(mesh,[point(base,-2.14,4.08),point(base,1.94,4.18),point(base,.68,7.32)],"#637659",MAT.enamel);
+      face(mesh,[point(base,0,4.19,-1.99),point(base,0,4.32,2.10),point(base,0,7.25,.61)],"#879774",MAT.enamel);
+    }
   }
 }
 
@@ -5086,6 +6036,12 @@ const dryDockHull = [
   [ 29, [[.10,13.3],[.19,14.0],[.35,15.95],[.46,16.8],[.62,21.6]]],
   [31.5,[[.07,17.6],[.10,18.17],[.14,19.25],[.17,19.8],[.20,21.8]]]
 ];
+const dryDockLooks = [
+  {hull:["#783d3d","#b16053","#bfa889","#455562"], cranes:[72,204], staging:[60,188,228], deck:"#59515a"},
+  {hull:["#583d4b","#476980","#dbc178","#374d64"], cranes:[184], staging:[48,64,192,208], deck:"#475867", lamp:"#efd4a1"},
+  {hull:["#65464d","#699188","#b6a18a","#536c61"], cranes:[80], staging:[64,172,196], deck:"#56584d", lamp:"#b3d6b8"},
+  {hull:["#4c3b45","#777485","#d8c7a8","#414550"], cranes:[60,216], staging:[48,84,160,188,212], deck:"#565467", lamp:"#fbe5ad"}
+];
 
 function drydockRoadOpening(distance,zone) {
   const local = distance%DISTRICT_SIZE;
@@ -5100,15 +6056,13 @@ function drydockRoadParapet(mesh,course,d,a,b,zone) {
     block(mesh,a,back,-5.68,-5.23,.07,1.25,"#62656d",MAT.steel);
     cross(mesh,a,-5.58,-5.28,1.03,1.17,"#d29b65",MAT.enamel,{emit:.46});
   }
-  const local = d%DISTRICT_SIZE;
-  if (local===44 || local===236) cross(mesh,local===44 ? a : b,-5.62,-HALF_ROAD,1.03,3.72,zone.wall,MAT.concrete);
 }
 
-function drawDryDockShip(mesh,anchor) {
+function drawDryDockShip(mesh,anchor,look=0) {
   const shipPoint = (p,q,h) => point(anchor,-17+.94*p-.342*q,h,.342*p+.94*q);
   const panel = (corners,color,material,options) => face(mesh,corners.map(([p,q,h])=>shipPoint(p,q,h)),color,material,options);
   const project = (p,stations,side) => stations.map(([q,h])=>[p,side*q,h]);
-  const colors = ["#783d3d","#b16053","#bfa889","#455562"];
+  const colors = dryDockLooks[look].hull;
   const materials = [MAT.rust,MAT.steel,MAT.enamel,MAT.steel];
 
   for (let i=1;i<dryDockHull.length;i++) {
@@ -5173,6 +6127,34 @@ function drawDryDockShip(mesh,anchor) {
   shipBlock(-51.15,-50.27,-.36,.36,32.93,33.33,"#ed765a",MAT.enamel,{emit:.8});
 
   for (const p of [-41,-26,-11]) shipBlock(p,p+9,-7.8,7.8,16.34,16.99,"#615c58",MAT.rust);
+  if (look===1) {
+    for (const [i,p] of [-40.5,-31.2,-21.9].entries()) for (const q of [-6.9,.25]) {
+      for (let layer=0;layer<(i===1 ? 1 : 2);layer++) {
+        const y=16.99+layer*2.12;
+        const tint=["#ae775a","#546b70","#9e9a69","#84778b"][(i+layer+(q<0 ? 1 : 0))%4];
+        shipBlock(p,p+8.1,q,q+6.2,y,y+2.04,tint,MAT.steel);
+        shipBlock(p-.06,p+8.17,q-.04,q+6.23,y+1.88,y+2.1,tint,MAT.rust);
+      }
+    }
+  } else if (look===2) {
+    for (const p of [-39.7,-24.1]) {
+      shipBlock(p,p+10.2,-6.4,6.4,17,17.6,"#766c5e",MAT.steel);
+      for (const q of [-5.43,-2.5,.44,3.38]) {
+        shipBlock(p,p+10.2,q,q+1.62,17.54,18.75,"#9e9078",MAT.rust);
+        const center=q+.81;
+        for (let k=0;k<7;k++) {
+          const ring=i=>[p+10.26,center+Math.sin(i*Math.PI/3.5)*.72,18.05+Math.cos(i*Math.PI/3.5)*.59];
+          panel([[p+10.26,center,18.05],ring(k),ring(k+1)],"#49464a",MAT.solid);
+        }
+      }
+    }
+  } else if (look===3) {
+    for (const p of [-39,-30,-21,-12]) {
+      shipBlock(p,p+.21,-6.14,-5.92,16.99,18.59,"#827f8f",MAT.steel);
+      shipBlock(p,p+.21,-6.42,-5.65,18.51,18.77,"#d9b482",MAT.enamel,{emit:.63});
+    }
+    shipBlock(-39,-11.8,-6.09,-5.98,18.16,18.29,"#8c8184",MAT.steel);
+  }
   for (const p of [-49,-30,-12,0]) {
     shipBlock(p,p+2.6,-7.7,7.7,0,.64,"#8e8074",MAT.concrete);
     shipBlock(p+.35,p+2.25,-4.8,4.8,.60,p===0 ? 6.6 : 3.9,"#715c54",MAT.rust);
@@ -5193,12 +6175,12 @@ function drawDryDockShip(mesh,anchor) {
   }
 }
 
-function drawDryDockScaffolding(mesh,course,d,a,local) {
+function drawDryDockScaffolding(mesh,course,d,a,local,look) {
   const b = frameAt(course,d+ROAD_TILE);
   const brace = (x,base,top,color) => {
     face(mesh,[point(a,x,base),point(a,x,base+.17),point(b,x,top+.17),point(b,x,top)],color,MAT.steel);
   };
-  const steel = "#91847c";
+  const steel = ["#91847c","#9c835e","#8c9185","#918394"][look];
   block(mesh,a,b,-10.6,-7.54,7.6,7.8,"#837568",MAT.grating);
   ground(mesh,a,b,-8.15,-7.64,7.81,"#b0986f",MAT.steel);
   ground(mesh,a,b,-8.24,-8.15,7.815,"#d9aa66",MAT.paint);
@@ -5212,21 +6194,65 @@ function drawDryDockScaffolding(mesh,course,d,a,local) {
   if (local%12===4 || local===112 || local===124 || local===132) {
     const lampEnd = frameAt(course,d+.5);
     block(mesh,a,lampEnd,-7.83,-7.32,9.24,9.47,"#73675a",MAT.steel);
-    ground(mesh,a,lampEnd,-7.79,-7.36,9.237,"#ffce8b",MAT.solid,{emit:1});
-    cross(mesh,a,-7.79,-7.36,9.25,9.41,"#ffbe76",MAT.enamel,{emit:.72});
+    ground(mesh,a,lampEnd,-7.79,-7.36,9.237,dryDockLooks[look].lamp || "#ffce8b",MAT.solid,{emit:1});
+    cross(mesh,a,-7.79,-7.36,9.25,9.41,dryDockLooks[look].lamp || "#ffbe76",MAT.enamel,{emit:.72});
     block(mesh,a,frameAt(course,d+.17),-7.66,-7.50,8.82,9.43,steel,MAT.steel);
   }
 }
 
-function drawDryDock(mesh,course,d,a,_side,local) {
+function dryDockStaging(mesh,course,d,a,local,look) {
+  const end = frameAt(course,d+4.75);
+  if (look===0) {
+    block(mesh,a,end,-16.5,-11.5,.01,3.09,"#726269",MAT.steel);
+    block(mesh,a,end,-16.57,-11.42,2.97,3.19,"#887a72",MAT.steel);
+    cross(mesh,a,-15.8,-11.7,.43,2.53,"#867974",MAT.grating);
+    cross(mesh,a,-12.96,-12.23,2.56,2.78,"#d79b68",MAT.enamel,{emit:.46});
+  } else if (look===1) {
+    const back=frameAt(course,d+3.55);
+    for (const x of [-19.2,-11.6]) {
+      block(mesh,a,back,x-.32,x+.32,.00,8.45,"#b49a70",MAT.steel);
+      block(mesh,a,back,x-.59,x+.59,0,.44,"#827a76",MAT.concrete);
+    }
+    block(mesh,a,back,-19.55,-11.26,8.07,8.90,"#ae925f",MAT.steel);
+    block(mesh,a,back,-16.15,-15.14,7.51,8.81,"#6c6772",MAT.hazard);
+    block(mesh,a,end,-16.12,-15.99,3.41,7.52,"#817d82",MAT.steel);
+    block(mesh,a,end,-18.19,-13.91,.03,3.55,local%3 ? "#686a7d" : "#b6876b",MAT.rust);
+    cross(mesh,a,-17.69,-14.13,.31,2.94,"#92919b",MAT.steel);
+  } else if (look===2) {
+    const back=frameAt(course,d+8.4);
+    block(mesh,a,back,-23.1,-11.88,0,4.33,"#72796d",MAT.steel);
+    block(mesh,a,back,-23.5,-11.55,4.22,4.49,"#949078",MAT.rust);
+    plane(mesh,a,back,-11.84,.51,3.27,"#777c7c",MAT.grating);
+    for (const x of [-20.4,-16.4]) {
+      cross(mesh,a,x,x+2.21,.17,2.99,"#515667",MAT.brick);
+      cross(mesh,a,x+1.61,x+2.14,3.39,3.65,"#beb18b",MAT.enamel,{emit:.58});
+    }
+    block(mesh,a,end,-27.4,-23.24,.05,2.10,"#887663",MAT.rust);
+  } else {
+    for (const x of [-14.4,-9.6]) {
+      block(mesh,a,end,x-.32,x+.32,.02,.26,"#786e73",MAT.concrete);
+      block(mesh,a,end,x-.093,x+.093,.24,9.72,"#8b8190",MAT.steel);
+      const front=frameAt(course,d-.026);
+      block(mesh,a,frameAt(course,d+.33),x-.81,x+.81,9.34,10.04,"#9b908c",MAT.steel);
+      for (const g of [-.39,.38]) cross(mesh,front,x+g-.27,x+g+.26,9.51,9.92,"#f9d299",MAT.solid,{emit:.82});
+    }
+  }
+}
+
+function drawDryDock(mesh,course,d,a,_side,local,look=0) {
+  const layout=dryDockLooks[look];
   if (local>=52 && local<244) {
     const b = frameAt(course,d+ROAD_TILE);
     ground(mesh,a,b,-89,-6.15,-.126,"#504954",MAT.concrete);
-    ground(mesh,a,b,-13.1,-7.15,-.108,"#59515a",MAT.steel);
+    ground(mesh,a,b,-13.1,-7.15,-.108,layout.deck,MAT.steel);
     ground(mesh,a,b,-12.51,-12.38,-.096,"#a17d59",MAT.paint);
     ground(mesh,a,b,-8.2,-8.06,-.096,"#a17d59",MAT.paint);
+    if (look===3) for (const x of [-15.65,-11.9,-10.44]) {
+      ground(mesh,a,b,x-.078,x+.078,-.085,"#978690",MAT.steel);
+      if (local%8===4) ground(mesh,a,frameAt(course,d+.80),x-.42,x+.38,-.078,"#8a7673",MAT.rust);
+    }
   }
-  if (local>=100 && local<148) drawDryDockScaffolding(mesh,course,d,a,local);
+  if (local>=100 && local<148) drawDryDockScaffolding(mesh,course,d,a,local,look);
   if (local===224) {
     const start=frameAt(course,d-3.7), end=frameAt(course,d+3.7);
     block(mesh,start,end,-11.20,-7.68,7.55,7.8,"#80706e",MAT.grating);
@@ -5238,15 +6264,9 @@ function drawDryDock(mesh,course,d,a,_side,local) {
     block(mesh,start,eventFrame(start,0,.6),-9.94,-8.18,8.95,9.17,"#b3a28f",MAT.steel);
     cross(mesh,start,-9.72,-8.45,8.96,9.07,"#ebd091",MAT.solid,{emit:.72});
   }
-  if (local===136) drawDryDockShip(mesh,a);
-  if (local===72 || local===204) crane(mesh,course,d,a,-1);
-  if (local===60 || local===188 || local===228) {
-    const end = frameAt(course,d+4.75);
-    block(mesh,a,end,-16.5,-11.5,.01,3.09,"#726269",MAT.steel);
-    block(mesh,a,end,-16.57,-11.42,2.97,3.19,"#887a72",MAT.steel);
-    cross(mesh,a,-15.8,-11.7,.43,2.53,"#867974",MAT.grating);
-    cross(mesh,a,-12.96,-12.23,2.56,2.78,"#d79b68",MAT.enamel,{emit:.46});
-  }
+  if (local===136) drawDryDockShip(mesh,a,look);
+  if (layout.cranes.includes(local)) crane(mesh,course,d,a,-1);
+  if (layout.staging.includes(local)) dryDockStaging(mesh,course,d,a,local,look);
 }
 
 
@@ -8466,10 +9486,15 @@ function warmAt(d) {
 function roofed(d,seed=0) {
   const station = d % 960;
   const district=d%DISTRICT_SIZE;
-  const {kind}=districtAt(d,seed);
+  const {kind,shore}=districtAt(d,seed);
   if (kind==="spillway" || kind==="apartments" || kind==="drydock") return false;
-  return (kind==="tunnel" && district>=18 && district<=285) ||
-    (station >= 640 && station <= 691) || (d > 960 && station >= 28 && station <= 68);
+  if (kind==="tunnel" && district>=18 && district<=285) return true;
+  const overpass = (station>=640 && station<=691) || (d>960 && station>=28 && station<=68);
+  if (!overpass) return false;
+  if (shore && (district<24 || district>=DISTRICT_SIZE-24)) return false;
+  const origin=d-district;
+  if (district<14 && districtAt(origin-1,seed).shore) return false;
+  return district<DISTRICT_SIZE-14 || !districtAt(origin+DISTRICT_SIZE,seed).shore;
 }
 
 function streetLampSide(d,seed) {
@@ -8477,7 +9502,7 @@ function streetLampSide(d,seed) {
   return d%48===4 ? 1 : -1;
 }
 
-function tileRoad(mesh, course, d, a, b, zone, seed) {
+function tileRoad(mesh, course, d, a, b, zone, seed, look=0) {
   const wet = wetAt(course,d + 2);
   const inside = roofed(d + 2,seed);
   const bay = zone.kind==="tunnel" ? tunnelBaySide(d,seed) : 0;
@@ -8497,7 +9522,7 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
 
   for (const side of [-1,1]) {
     const x = side * HALF_ROAD;
-    const body = wet ? "#7a8992" : inside ? "#777180" : zone.wall;
+    const body = wet ? "#7a8992" : inside && look===0 ? "#777180" : zone.wall;
     const lightWall = side === -1 ? [brightness*.83,nextLight*.83,nextLight*1.04,brightness*1.04] : [brightness*.68,nextLight*.68,nextLight*.95,brightness*.95];
     const offset = side*(4.82+hash(d+side*5)*.013);
     ground(mesh,a,b,side*4.78,side*5.21,.012,"#383e48",MAT.grating,{ receive:.65 });
@@ -8537,6 +9562,11 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
         block(mesh,a,beamEnd,side*5.23,side*5.55,.07,1.18,"#525f6b",MAT.steel);
         cross(mesh,a,side*5.27,side*5.59,.93,1.16,zone.lamp,MAT.enamel,{emit:.51});
       }
+      continue;
+    }
+    const left = transitionWallHeight(d,seed,side), right = transitionWallHeight(d+ROAD_TILE,seed,side);
+    if (!inside && (left<3.71 || right<3.71)) {
+      transitionTaper(mesh,a,b,side,left,right,body,zone.coping,zone.material,lightWall);
       continue;
     }
     plane(mesh,a,b,x,.01,.32,wet ? "#4e6b74" : "#645854",MAT.concrete,{receive:.4});
@@ -8580,6 +9610,7 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
       for (const x of [-3.38,3.38]) ground(mesh,a,b,x-.069,x+.069,ceiling-.031,
         d%24===20 ? "#89604f" : "#ffc28c",MAT.enamel,{emit:.86});
       if (d%40===4) block(mesh,a,frameAt(course,d+1.23),-1.36,1.36,4.78,5.04,"#736d71",MAT.grating);
+      tunnelLookDetails(mesh,course,d,a,b,look,zone);
     } else if (d % 16 === 0) {
       for (const x of [-3.2,3.2]) ground(mesh,a,frameAt(course,d+.68),x-.31,x+.31,ceiling-.036,"#ffe0a2",MAT.solid,{emit:.9});
     }
@@ -8629,7 +9660,7 @@ function lampsAndSigns(mesh,course,d,a,zone,seed) {
   if (side) {
     const shore = zone.shore?.side===side && !roofed(d+2,seed);
     const dock = side===-1 && drydockRoadOpening(d,zone);
-    let foot = 3.72;
+    let foot = transitionWallHeight(d,seed,side);
     if (shore || dock) {
       const front = frameAt(course,d-.25), back = frameAt(course,d+.42);
       block(mesh,front,back,side*5.36,side*5.94,-.19,.92,"#687783",MAT.concrete);
@@ -8667,10 +9698,15 @@ function buildChunk(course,start,adRotation) {
     const a = frameAt(course,d);
     const b = frameAt(course,d+ROAD_TILE);
     const zone = districtAt(d,adRotation);
-    tileRoad(list,course,d,a,b,zone,adRotation);
+    const look = districtLookAt(d,adRotation,zone.kind);
+    const blend = districtBlendAt(d,adRotation);
+    const finish = districtRoadFinish(zone,look,adRotation,blend);
+    tileRoad(list,course,d,a,b,finish,adRotation,look);
     wallDetails(list,course,d,a,adRotation);
-    architecture(list,course,d,a,adRotation,zone);
-    lampsAndSigns(list,course,d,a,zone,adRotation);
+    architecture(list,course,d,a,adRotation,zone,look);
+    drawDistrictLink(list,course,d,a,zone,blend);
+    carryDistrictScenery(list,course,d,a,zone,adRotation);
+    lampsAndSigns(list,course,d,a,finish,adRotation);
   }
   localizeVertices(list,origin.x,origin.z);
   return { ...bufferFor(list), x:origin.x, z:origin.z };
