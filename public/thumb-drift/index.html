@@ -2337,12 +2337,12 @@ if (typeof module !== "undefined") module.exports = noveltyRoster;
 
 const ridgeback = {
   name:"Ridgeback X4", garagePage:"street",
-  body:"#8357b8", top:"#ad89d7", shade:"#593c7e", sill:"#272631", glass:"#414a65", stripe:"#bba2d0",
+  body:"#64269d", top:"#8f4dba", shade:"#41195f", sill:"#292631", glass:"#464860", stripe:"#a476c2",
   handling:{speed:-5.0,response:1.14,rain:.82,weight:1.30,power:1.012}, build:buildRidgeback
 };
 
 function ridgebackSpare(mesh,g) {
-  const rear=-2.49, mount=-2.20, y=1.13, tire=.404, rim=.237;
+  const rear=-2.56, mount=-2.20, y=1.20, tire=.446, rim=.215;
   const tread=(angle,r,z)=>[Math.sin(angle)*r,y+Math.cos(angle)*r,z];
   block(mesh,localFrame(mount),localFrame(-2.13),-.24,.24,.97,1.28,g.sill,MAT.steel);
   for (let i=0;i<14;i++) {
@@ -2357,49 +2357,61 @@ function ridgebackSpare(mesh,g) {
 }
 
 function ridgebackFender(mesh,side,z) {
-  const arc=(t,r,x)=>[side*x,.369+Math.sin(t)*r,z+Math.cos(t)*r];
+  const shoulder=[[-.54,0],[-.45,.26],[-.29,.445],[0,.486],[.29,.445],[.45,.26],[.54,0]];
+  const arc=(i,x)=>[side*x,.409+shoulder[i][1],z+shoulder[i][0]];
+  const inner=(t)=>[side*1.11,.409+Math.sin(t)*.447,z-Math.cos(t)*.447];
   for (let i=0;i<6;i++) {
     const a=i*Math.PI/6, b=(i+1)*Math.PI/6;
-    face(mesh,[arc(a,.47,1.04),arc(b,.47,1.04),arc(b,.397,1.04),arc(a,.397,1.04)],"#3c3947",MAT.enamel);
-    face(mesh,[arc(a,.47,.952),arc(b,.47,.952),arc(b,.47,1.04),arc(a,.47,1.04)],"#575160",MAT.enamel);
+    face(mesh,[arc(i,1.11),arc(i+1,1.11),inner(b),inner(a)],"#33313c",MAT.enamel);
+    face(mesh,[arc(i,.95),arc(i+1,.95),arc(i+1,1.11),arc(i,1.11)],"#585260",MAT.steel);
   }
 }
 
 function buildRidgeback(g) {
   const mesh=[];
-  const axles=[-1.42,1.38];
+  const axles=[-1.44,1.44];
   groundedPrism(mesh,g,{
-    stations:[[-2.16,.937,1.065],[-1.78,.977,1.09],[-.85,1.00,1.095],[.73,1.00,1.105],[1.47,.98,1.092],[2.08,.92,1.024]],
-    axles,tire:.369,wheelWidth:1.036,rim:"#9b929f",stockLights:false
+    stations:[[-2.16,.937,1.107],[-1.78,.977,1.124],[-.85,1.00,1.137],[.60,1.00,1.147],[1.49,.98,1.119],[2.08,.85,1.101]],
+    axles,tire:.409,wheelWidth:1.075,rim:"#8d8493",stockLights:false
   });
-  const hardtop={...g,body:"#393543",top:"#594d65",stripe:"#575061"};
-  groundedCanopy(mesh,hardtop,[-2.13,.872,1.073],[-1.99,.836,1.84],[.255,.809,1.83],[.74,.869,1.107],3);
-  block(mesh,localFrame(-2.03),localFrame(.36),-.861,.861,1.831,1.892,"#4b414f",MAT.steel);
+  const hardtop={...g,body:"#322f3a",top:"#433b4c",stripe:"#4d4656"};
+  groundedCanopy(mesh,hardtop,[-2.14,.899,1.121],[-2.04,.855,1.913],[.33,.815,1.913],[.66,.887,1.146],3);
+  block(mesh,localFrame(-2.087),localFrame(.39),-.873,.873,1.900,1.972,"#413a48",MAT.steel);
   block(mesh,localFrame(-2.171),localFrame(-2.132),-.76,.76,.61,1.057,g.body,MAT.enamel);
-  block(mesh,localFrame(-2.226),localFrame(-2.03),-.996,.996,.299,.475,g.sill,MAT.enamel);
-  cross(mesh,localFrame(-2.23),-.75,-.27,.383,.54,"#ded4bf",MAT.plateB);
+  block(mesh,localFrame(-2.265),localFrame(-2.04),-1.01,1.01,.327,.501,g.sill,MAT.enamel);
+  block(mesh,localFrame(-2.280),localFrame(-2.05),-.7,.7,.499,.555,"#585365",MAT.grating);
+  cross(mesh,localFrame(-2.268),-.75,-.27,.396,.555,"#ded4bf",MAT.plateB);
+  cross(mesh,localFrame(-2.145),-.151,.151,1.660,1.711,"#ff695d",MAT.enamel,{emit:.52});
   for (const side of [-1,1]) {
     for (const axle of axles) ridgebackFender(mesh,side,axle);
     block(mesh,localFrame(-.93),localFrame(.86),side*.97,side*1.058,.27,.358,g.sill,MAT.grating);
     for (const seam of [-.92,-.16,.65]) {
-      plane(mesh,localFrame(seam-.015),localFrame(seam+.01),side*1.006,.36,1.075,g.shade,MAT.enamel);
-      plane(mesh,localFrame(seam-.035),localFrame(seam+.045),side*1.009,.628,.685,"#4c4553",MAT.enamel);
+      plane(mesh,localFrame(seam-.015),localFrame(seam+.01),side*1.006,.36,1.125,g.shade,MAT.enamel);
+    }
+    for (const seam of [-.16,.65]) for (const y of [.64,.90]) {
+      block(mesh,localFrame(seam-.073),localFrame(seam+.054),side*1.004,side*1.025,y,y+.061,"#494051",MAT.steel);
     }
     for (const z of [-.82,-.05]) plane(mesh,localFrame(z),localFrame(z+.105),side*1.009,.915,.955,g.sill,MAT.enamel);
     block(mesh,localFrame(.45),localFrame(.62),side*.84,side*1.095,1.22,1.326,g.sill,MAT.enamel);
-    groundedRearLamp(mesh,-2.178,side*.759,side*.906,.713,.993);
+    groundedRearLamp(mesh,-2.178,side*.756,side*.914,.72,1.054);
     cross(mesh,localFrame(-2.184),side*.771,side*.894,.735,.789,"#f5d7c1",MAT.enamel,{emit:.30});
-    cross(mesh,localFrame(2.147),side*.78,side*.907,.689,.746,"#ffb65e",MAT.enamel,{emit:.49});
-    const lamp=(segment,r)=>[side*.683+Math.cos(segment*Math.PI/4)*r,.874+Math.sin(segment*Math.PI/4)*r,2.115];
+    for (const y of [.65,.98]) cross(mesh,localFrame(-2.178),side*.56,side*.74,y,y+.056,"#554b5c",MAT.steel);
+    block(mesh,localFrame(1.49),localFrame(1.615),side*.929,side*.989,.948,1.122,g.sill,MAT.steel);
+    cross(mesh,localFrame(2.147),side*.87,side*1.002,.749,.815,"#ffb65e",MAT.enamel,{emit:.49});
+    const lamp=(segment,r)=>[side*.651+Math.cos(segment*Math.PI/4)*r,.916+Math.sin(segment*Math.PI/4)*r,2.146];
     for (let i=0;i<8;i++) {
-      face(mesh,[[side*.683,.874,2.116],lamp(i,.140),lamp(i+1,.140)],"#ffe2b5",MAT.enamel,{emit:.75});
-      face(mesh,[lamp(i,.14),lamp(i+1,.14),lamp(i+1,.163),lamp(i,.163)],"#696270",MAT.steel);
+      face(mesh,[[side*.651,.916,2.147],lamp(i,.145),lamp(i+1,.145)],"#ffe2b5",MAT.enamel,{emit:.75});
+      face(mesh,[lamp(i,.145),lamp(i+1,.145),lamp(i+1,.171),lamp(i,.171)],"#696270",MAT.steel);
     }
   }
-  cross(mesh,localFrame(2.095),-.462,.462,.717,.995,"#292632",MAT.steel);
-  for (const x of [-.34,-.17,0,.17,.34]) cross(mesh,localFrame(2.101),x-.025,x+.025,.746,.969,"#82788b",MAT.steel);
-  block(mesh,localFrame(1.93),localFrame(2.188),-.99,.99,.309,.565,g.sill,MAT.enamel);
-  block(mesh,localFrame(1.99),localFrame(2.153),-.60,.60,.557,.635,"#5b5264",MAT.steel);
+  cross(mesh,localFrame(2.098),-.854,.854,.685,1.095,g.body,MAT.enamel);
+  for (let i=-3;i<=3;i++) {
+    const x=i*.136;
+    cross(mesh,localFrame(2.112),x-.045,x+.045,.709,1.071,"#77617f",MAT.enamel);
+    cross(mesh,localFrame(2.116),x-.037,x+.037,.722,1.058,"#2d2436",MAT.grating);
+  }
+  block(mesh,localFrame(1.93),localFrame(2.232),-1.013,1.013,.337,.549,g.sill,MAT.enamel);
+  block(mesh,localFrame(2.01),localFrame(2.188),-.64,.64,.541,.644,"#5b5264",MAT.steel);
   ridgebackSpare(mesh,g);
   return mesh;
 }
