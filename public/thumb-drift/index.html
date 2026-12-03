@@ -3043,74 +3043,176 @@ html, body { background: #120e10; }
 #paused .credits[open] { flex-basis: 100%; }
 #paused .credits p { margin-bottom: 8px; color: var(--overlay-copy); font: 13px/1.3 var(--ui); }
 
-#wrecked { background: radial-gradient(ellipse at 54% 25%, #5b1825b5, #160a12da 74%); }
+#wrecked {
+  background: radial-gradient(ellipse at 54% 25%, #5b1825b5, #160a12da 74%);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b25f65 var(--overlay-black);
+}
 #wrecked .result-card {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  grid-template-areas:
-    "eyebrow eyebrow"
-    "title title"
-    "detail detail"
-    "cap record"
-    "score score"
-    "stats stats"
-    "unlock unlock"
-    "retry retry"
-    "post garage";
-  width: min(100%, 430px);
-  padding: clamp(13px, 4vw, 25px) var(--overlay-gutter);
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+  gap: 10px;
+  width: min(100%, 460px);
+  padding: clamp(12px, 3.6vw, 24px) var(--overlay-gutter) 6px;
   background:
-    linear-gradient(151deg, #5f2331 0 16%, transparent 16.2%),
-    repeating-linear-gradient(180deg, #ff675b24 0 2px, transparent 2px 7px) top right / 34% 30px no-repeat,
-    linear-gradient(149deg, #42252e, var(--overlay-body) 41%, var(--overlay-black));
+    linear-gradient(136deg, #6c2437 0 43%, transparent 43.4%) top left / 73% 150px no-repeat,
+    repeating-linear-gradient(180deg, #ff675b3d 0 2px, transparent 2px 7px) top right / 31% 24px no-repeat,
+    linear-gradient(145deg, #472734, var(--overlay-body) 46%, var(--overlay-black));
 }
-#wrecked .eyebrow { grid-area: eyebrow; color: #ffb29f; font-size: 10px; }
 #wrecked h2 {
-  grid-area: title;
-  margin: 8px 0 3px;
-  color: var(--overlay-paper);
-  font-size: clamp(50px, 10vw, 83px);
-  text-shadow: 2px 2px #932b3e;
-}
-#wreckDetail {
-  grid-area: detail;
-  margin: 2px 0 12px;
-  color: var(--overlay-copy);
-  font: 600 14px/1.25 var(--ui);
-}
-#wrecked .cap {
-  grid-area: cap;
-  align-self: center;
-  color: var(--overlay-copy);
-  font: 750 11px/1 var(--mono);
-  letter-spacing: .08em;
-}
-#wrecked .final-score {
-  grid-area: score;
-  margin: 2px 0 6px;
-  color: var(--overlay-red);
-  font: italic 900 clamp(49px, 10vw, 76px)/.9 var(--overlay-display);
-  letter-spacing: .015em;
-  font-variant-numeric: tabular-nums;
-}
-#wrecked .record {
-  grid-area: record;
-  align-self: center;
-  justify-self: end;
   margin: 0;
   color: var(--overlay-paper);
-  font: 750 11px/1 var(--mono);
-  letter-spacing: .01em;
+  font-size: clamp(44px, 10vw, 78px);
+  text-shadow: 2px 2px #932b3e, 4px 4px #331821;
 }
-#wrecked .results { grid-area: stats; margin: 8px 0 9px; font: 600 14px/1.2 var(--ui); }
+#wreckDetail {
+  margin: 4px 0 0;
+  color: var(--overlay-copy);
+  font: 600 13px/1.2 var(--ui);
+}
+.result-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  column-gap: 13px;
+  row-gap: 5px;
+  margin: 11px 0 0;
+}
+.result-totals dt {
+  margin-bottom: 3px;
+  color: var(--overlay-copy);
+  font: 750 10px/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.result-totals dd { margin: 0; }
+.result-score-total { min-width: 0; }
+#wrecked .final-score {
+  color: #ff8778;
+  font: italic 900 clamp(43px, 10vw, 73px)/.89 var(--overlay-display);
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.result-distance-total dd {
+  color: var(--overlay-paper);
+  font: italic 850 clamp(21px, 5vw, 30px)/.95 var(--overlay-display);
+}
+#wrecked .record {
+  margin: 6px 0 0;
+  color: #ffc28c;
+  font: 750 10px/1.1 var(--mono);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+#resultSaveHint, #resultBoardStatus {
+  margin: 6px 0 0;
+  color: var(--overlay-copy);
+  font: 650 13px/1.18 var(--ui);
+}
+#resultSaveHint:is([data-state="projected"], [data-state="saved"]) {
+  color: #ffc28c;
+  font-weight: 750;
+}
+:is(#resultSaveHint, #resultBoardStatus):empty { display: none; }
+.result-actions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: center;
+  gap: 0 5px;
+  margin-top: 7px;
+}
+#wrecked #leaderboardPost, #wrecked #leaderboardPost[hidden] + #retry {
+  display: flex;
+  grid-column: 1/-1;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 18px 0 11px;
+  border: 0;
+  color: #23111a;
+  background: transparent;
+  isolation: isolate;
+  position: relative;
+  font: italic 900 20px/1 var(--overlay-display);
+  text-align: left;
+  text-transform: uppercase;
+}
+#wrecked #leaderboardPost::before, #wrecked #leaderboardPost[hidden] + #retry::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    repeating-linear-gradient(180deg, #67212f45 0 1px, transparent 1px 4px) right / 25% 100% no-repeat,
+    linear-gradient(105deg, #ffad92, var(--overlay-red) 89%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  content: "";
+}
+#wrecked #leaderboardPost:not(:disabled):is(:hover,:active)::before, #wrecked #leaderboardPost[hidden] + #retry:is(:hover,:active)::before {
+  background: #ffb29a;
+}
+#wrecked #leaderboardPost:disabled { cursor: default; opacity: .67; }
+#wrecked #retry .go-arrow { margin-left: 3px; font: 700 16px/1 var(--ui); }
+#wrecked #leaderboardPost[hidden] ~ #wreckGarage { grid-column: 1/-1; }
+.result-board {
+  min-width: 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--overlay-line);
+}
+.result-board h3 {
+  margin: 0;
+  color: var(--overlay-paper);
+  font: italic 900 25px/.96 var(--overlay-display);
+  text-transform: uppercase;
+}
+#resultTopFive { margin: 6px 0 0; padding: 0; list-style: none; }
+#resultTopFive:empty { display: none; }
+.result-board-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0,1fr) max-content;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 3px 5px;
+  border-top: 1px solid var(--overlay-line);
+}
+.result-board-row:first-child { background: linear-gradient(95deg, #831f38aa, #512e3814 86%); }
+.result-board-row[data-posted] {
+  background: linear-gradient(95deg, #a23d458e, #73303b1a);
+  box-shadow: inset 2px 0 #ffc38d;
+}
+.result-board-rank, .result-board-score {
+  color: #ffd2bb;
+  font: italic 900 19px/.95 var(--overlay-display);
+  font-variant-numeric: tabular-nums;
+}
+.result-board-row:first-child .result-board-rank { color: #ffc485; }
+.result-board-name { min-width: 0; font: 700 14px/1.04 var(--ui); }
+.result-board-name :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-board-name small { color: var(--overlay-copy); font-size: 11px; font-weight: 500; }
+.result-board-actions { display: flex; gap: 5px; }
+#wrecked .result-board-actions .secondary { font-size: 13px; }
+.result-run-details {
+  border-top: 1px solid var(--overlay-line);
+  color: var(--overlay-copy);
+  font: 650 13px/1.2 var(--ui);
+}
+.result-run-details summary {
+  min-height: 44px;
+  align-content: center;
+  padding-inline: 6px;
+  cursor: pointer;
+}
+.result-run-details summary:hover { color: #ffab95; }
+#wrecked .results { margin: 0; font: 600 14px/1.2 var(--ui); }
 #wrecked .results div { padding: 5px 0; border-color: var(--overlay-line); gap: 6px; }
 #wrecked .results dt { color: var(--overlay-copy); }
 #wrecked .results dd { color: var(--overlay-paper); text-align: right; }
-#wrecked .wreck-car-unlock { grid-area: unlock; color: #ffb095; }
-#wrecked #retry { grid-area: retry; width: 100%; }
-#wrecked #leaderboardPost { grid-area: post; }
-#wrecked #wreckGarage { grid-area: garage; }
-#wrecked #leaderboardPost[hidden] + #wreckGarage { grid-column: 1/-1; }
+#wrecked .wreck-car-unlock { margin: 0; color: #ffb095; }
 #wrecked .secondary,
 :is(.td-score-backspace,.td-score-retry) {
   min-height: 44px;
@@ -3120,6 +3222,7 @@ html, body { background: #120e10; }
   color: var(--overlay-paper);
   font: 650 14px/1.15 var(--ui);
 }
+#wrecked .secondary { margin: 0; }
 #wrecked .secondary:hover,
 :is(.td-score-backspace,.td-score-retry):not(:disabled):hover { color: #ffab95; }
 
@@ -3208,26 +3311,14 @@ html, body { background: #120e10; }
 }
 .td-score-dialog button:disabled { opacity: .57; }
 
-@media (min-width: 570px), (orientation: landscape) and (max-height: 490px) {
+@media (min-width: 620px), (orientation: landscape) and (min-width: 500px) {
   #wrecked .result-card {
-    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-    grid-template-areas:
-      "eyebrow stats"
-      "title stats"
-      "detail stats"
-      "cap stats"
-      "score stats"
-      "record stats"
-      "unlock unlock"
-      "retry post"
-      "retry garage";
-    gap: 0 clamp(14px, 4vw, 34px);
-    width: min(100%, 690px);
+    grid-template-columns: minmax(0,.96fr) minmax(0,1fr);
+    gap: 10px clamp(12px, 3vw, 24px);
+    width: min(100%, 735px);
   }
-  #wrecked .record { justify-self: start; }
-  #wrecked .results { margin: 0 0 6px; align-self: start; }
-  #wrecked #retry { align-self: end; }
-  #wrecked #leaderboardPost[hidden] + #wreckGarage { grid-column: 2; }
+  .result-board { border-top: 0; border-left: 1px solid var(--overlay-line); padding: 0 0 0 clamp(12px, 3vw, 24px); }
+  #wrecked .wreck-car-unlock, .result-run-details { grid-column: 1/-1; }
 }
 
 @media (max-width: 540px) and (orientation: portrait) {
@@ -3241,10 +3332,14 @@ html, body { background: #120e10; }
   #paused .settings { padding-block: 11px; gap: 13px 25px; }
   #paused .pause-foot { padding-block: 0; }
   #paused .pause-foot .secondary, #paused .credits summary { min-height: 38px; padding-block: 7px; }
-  #wrecked .result-card { padding-block: 10px; }
-  #wrecked h2 { font-size: 55px; }
-  #wrecked .final-score { font-size: 51px; }
-  #wrecked .secondary { min-height: 36px; }
+  #wrecked .result-card { gap: 5px clamp(10px, 2.6vw, 16px); padding-block: 8px 2px; }
+  #wrecked h2 { font-size: clamp(42px, 9vw, 54px); }
+  #wrecked .final-score { font-size: clamp(33px, 7vw, 47px); }
+  .result-totals { column-gap: 9px; margin-top: 7px; }
+  .result-distance-total dd { font-size: clamp(19px, 4vw, 24px); }
+  .result-actions { margin-top: 5px; }
+  .result-board h3 { font-size: 22px; }
+  .result-board-row { min-height: 31px; }
   .td-score-dialog {
     max-height: calc(100dvh - max(4px, env(safe-area-inset-top)) - max(4px, env(safe-area-inset-bottom)));
   }
@@ -3312,24 +3407,43 @@ html, body { background: #120e10; }
 
     <section id="wrecked" class="veil" aria-labelledby="wreckTitle" hidden>
       <div class="result-card">
-        <div class="eyebrow"><span></span> RUN ENDED</div>
-        <h2 id="wreckTitle">WRECKED</h2>
-        <p id="wreckDetail">Hard wall impact</p>
-        <div class="cap">FINAL SCORE</div>
-        <div id="finalScore" class="final-score">0</div>
-        <div id="record" class="record" hidden>PERSONAL BEST</div>
-        <dl class="results">
-          <div><dt>Distance</dt><dd id="finalDistance">0 ft</dd></div>
-          <div><dt id="finalKisses">Wall kisses</dt><dd id="finalBank">+0</dd></div>
-          <div><dt id="finalNearMisses">Near misses</dt><dd id="finalEventPoints">+0</dd></div>
-          <div id="finalAngleRow" hidden><dt>Deep drift</dt><dd id="finalAnglePoints">+0</dd></div>
-          <div><dt>Scrapes</dt><dd id="finalScrapes">0</dd></div>
-          <div><dt>Best score</dt><dd id="finalBest">0</dd></div>
-        </dl>
+        <div class="result-run">
+          <header class="result-run-head">
+            <h2 id="wreckTitle">Wrecked</h2>
+            <p id="wreckDetail">Hard wall impact</p>
+          </header>
+          <dl class="result-totals">
+            <div class="result-score-total"><dt>Final score</dt><dd id="finalScore" class="final-score">0</dd></div>
+            <div class="result-distance-total"><dt>Distance</dt><dd id="finalDistance">0 ft</dd></div>
+          </dl>
+          <p id="record" class="record" hidden>Personal best</p>
+          <p id="resultSaveHint" role="status" hidden></p>
+          <div class="result-actions">
+            <button id="leaderboardPost" class="primary" type="button" aria-describedby="resultSaveHint" hidden><span>Save score</span><span class="go-arrow" aria-hidden="true">↗</span></button>
+            <button id="retry" class="secondary" type="button"><span>Retry run</span><span class="go-arrow" aria-hidden="true">↻</span></button>
+            <button id="wreckGarage" class="secondary" type="button">Garage</button>
+          </div>
+        </div>
+        <section class="result-board" aria-labelledby="resultBoardTitle">
+          <h3 id="resultBoardTitle">Leaderboard Top 5</h3>
+          <p id="resultBoardStatus" role="status"></p>
+          <ol id="resultTopFive" role="list"></ol>
+          <div class="result-board-actions">
+            <button id="resultBoardRetry" class="secondary" type="button" hidden>Reload Top 5</button>
+            <button id="resultBoardOpen" class="secondary" type="button" hidden>Full leaderboard</button>
+          </div>
+        </section>
         <p id="wreckCarUnlock" class="wreck-car-unlock" role="status" hidden></p>
-        <button id="retry" class="primary" type="button"><span>RETRY RUN</span><span class="go-arrow" aria-hidden="true">↗</span></button>
-        <button id="leaderboardPost" class="secondary" type="button" hidden>Post high score</button>
-        <button id="wreckGarage" class="secondary" type="button">Back to garage</button>
+        <details class="result-run-details">
+          <summary>Run stats</summary>
+          <dl class="results">
+            <div><dt id="finalKisses">Wall kisses</dt><dd id="finalBank">+0</dd></div>
+            <div><dt id="finalNearMisses">Near misses</dt><dd id="finalEventPoints">+0</dd></div>
+            <div id="finalAngleRow" hidden><dt>Deep drift</dt><dd id="finalAnglePoints">+0</dd></div>
+            <div><dt>Scrapes</dt><dd id="finalScrapes">0</dd></div>
+            <div><dt>Best score</dt><dd id="finalBest">0</dd></div>
+          </dl>
+        </details>
       </div>
     </section>
 
@@ -16403,6 +16517,8 @@ const leaderboard = (() => {
   let canSubmit = true;
   let posting = false;
   let boardRequest;
+  let resultsRequest;
+  let resultRun;
   let tag = [];
   let cursor = 0;
 
@@ -16469,8 +16585,22 @@ const leaderboard = (() => {
     return item;
   }
 
+  function resultScoreRow(entry,index) {
+    const item = make("li","result-board-row");
+    if (resultRun.posted && entry.id === resultRun.posted.id) item.dataset.posted = "";
+    const rank = make("span","result-board-rank",String(index+1).padStart(2,"0"));
+    rank.setAttribute("aria-hidden","true");
+    const driver = make("span","result-board-name");
+    driver.append(make("strong","",entry.name),make("small","",entry.car));
+    item.append(rank,driver,make("strong","result-board-score",integer.format(entry.score)));
+    return item;
+  }
+
   function updatePostButton() {
-    if (ui) ui.post.hidden = !hosted || !runReplay || !canSubmit;
+    if (!ui) return;
+    const hadFocus = document.activeElement === ui.post;
+    ui.post.hidden = !hosted || !runReplay || !canSubmit;
+    if (hadFocus && ui.post.hidden) document.getElementById("retry").focus({preventScroll:true});
   }
 
   async function readScores(signal) {
@@ -16492,7 +16622,93 @@ const leaderboard = (() => {
     }
   }
 
-  async function showBoard(postedId = "") {
+  function resultStatus(text) {
+    ui.resultStatus.textContent = text;
+    ui.resultStatus.hidden = !text;
+  }
+
+  function resultHint(text,state = "") {
+    ui.resultHint.textContent = text;
+    ui.resultHint.hidden = !text;
+    ui.resultHint.dataset.state = state;
+  }
+
+  function updateResultHint(entries) {
+    if (resultRun.posted) {
+      resultHint(`Score saved as ${resultRun.posted.name}.`,"saved");
+      return;
+    }
+    if (!runReplay || !hosted) {
+      resultHint("");
+      return;
+    }
+    if (!canSubmit) {
+      resultHint("Score saving is temporarily unavailable.");
+      return;
+    }
+    if (entries?.length === 0) {
+      resultHint("Be the first to save a score.");
+      return;
+    }
+    // The server orders tied scores by distance, then puts earlier submissions first.
+    const place = entries && 1+entries.filter(entry=>entry.score>resultRun.score ||
+      entry.score===resultRun.score && entry.distance>=resultRun.distance).length;
+    if (place && place<=5) {
+      resultHint(`This run could take #${place}. Save it with your driver tag.`,"projected");
+    } else {
+      resultHint("Save this run under your driver tag.");
+    }
+  }
+
+  async function refreshResultBoard() {
+    if (!hosted || !resultRun) return null;
+    resultsRequest?.abort();
+    const request = new AbortController();
+    resultsRequest = request;
+    const timeout = setTimeout(()=>request.abort(),6500);
+    if (document.activeElement===ui.resultRetry) ui.resultOpen.focus({preventScroll:true});
+    ui.resultRetry.hidden = true;
+    resultStatus("Loading scores…");
+    try {
+      const result = await readScores(request.signal);
+      if (resultsRequest!==request) return null;
+      canSubmit = result.canSubmit !== false;
+      const top = result.entries.slice(0,5);
+      ui.resultList.replaceChildren(...top.map(resultScoreRow));
+      resultStatus(top.length ? "" : "No scores yet.");
+      updatePostButton();
+      updateResultHint(result.entries);
+      if (!canSubmit && ui.dialog.open && view==="entry") {
+        ui.entryStatus.textContent = "Score saving is temporarily unavailable.";
+        syncEntry();
+      }
+      return result;
+    } catch {
+      if (resultsRequest!==request) return null;
+      resultStatus("Couldn't load the live scores.");
+      ui.resultRetry.hidden = false;
+      return null;
+    } finally {
+      clearTimeout(timeout);
+      if (resultsRequest===request) resultsRequest = null;
+    }
+  }
+
+  function showResults(replay,score,distance) {
+    prepare(replay);
+    resultRun = {score,distance:Math.floor(distance),posted:null};
+    resultStatus("");
+    ui.resultList.replaceChildren();
+    ui.resultRetry.hidden = true;
+    ui.resultOpen.hidden = !hosted;
+    if (!hosted) {
+      resultStatus("The live leaderboard is available on 13th Oni.");
+    }
+    updateResultHint();
+    if (hosted) void refreshResultBoard();
+  }
+
+  async function showBoard(postedId = "", snapshot) {
     view = "board";
     ui.title.textContent = "HIGH SCORES";
     ui.board.hidden = false;
@@ -16500,7 +16716,7 @@ const leaderboard = (() => {
     ui.retry.hidden = true;
     ui.list.replaceChildren();
     boardRequest?.abort();
-    ui.confirmation.textContent = postedId ? "Score posted." : "";
+    ui.confirmation.textContent = postedId ? "Score saved." : "";
     ui.status.replaceChildren();
     if (!hosted) {
       const live = make("a","","Open the game on 13th Oni");
@@ -16512,12 +16728,10 @@ const leaderboard = (() => {
     const request = new AbortController();
     boardRequest = request;
     try {
-      const result = await readScores(request.signal);
+      const result = (snapshot && await snapshot) || await readScores(request.signal);
       if (request.signal.aborted) return;
-      canSubmit = result.canSubmit !== false;
-      updatePostButton();
       ui.list.replaceChildren(...result.entries.map(entry=>scoreRow(entry,entry.id === postedId)));
-      if (!canSubmit) ui.status.textContent = "Score posting is temporarily unavailable.";
+      if (result.canSubmit === false) ui.status.textContent = "Score saving is temporarily unavailable.";
       else ui.status.textContent = result.entries.length ? "" : "No scores posted yet.";
     } catch {
       if (request.signal.aborted) return;
@@ -16534,16 +16748,16 @@ const leaderboard = (() => {
       slot.setAttribute("aria-label",`Character ${index+1}, ${character === " " ? "Space" : character || "empty"}`);
     });
     ui.backspace.disabled = posting || !tag.length;
-    ui.submit.disabled = posting || !validTag(tag.join(""));
+    ui.submit.disabled = posting || !canSubmit || !validTag(tag.join(""));
     ui.characterKeys.forEach(key=>{key.disabled = posting;});
     ui.slots.forEach(slot=>{slot.disabled = posting;});
-    ui.submit.textContent = posting ? "Posting…" : "Post score";
+    ui.submit.textContent = posting ? "Saving…" : "Save score";
   }
 
   function showEntry() {
     boardRequest?.abort();
     view = "entry";
-    ui.title.textContent = "POST SCORE";
+    ui.title.textContent = "SAVE SCORE";
     ui.board.hidden = true;
     ui.form.hidden = false;
     ui.entryStatus.textContent = "";
@@ -16576,12 +16790,13 @@ const leaderboard = (() => {
   async function submitName(event) {
     event.preventDefault();
     const replay = runReplay;
+    const finishedRun = resultRun;
     const name = tag.join("");
-    if (posting || !hosted || !replay || !canSubmit || !validTag(name)) return;
+    if (posting || !hosted || !replay || !finishedRun || !canSubmit || !validTag(name)) return;
     posting = true;
     syncEntry();
     ui.title.focus({preventScroll:true});
-    ui.entryStatus.textContent = "Posting score…";
+    ui.entryStatus.textContent = "Saving score…";
     try {
       const response = await fetch(endpoint,{
         method:"POST",
@@ -16590,17 +16805,23 @@ const leaderboard = (() => {
       });
       const result = await response.json();
       if (!response.ok || !result.entry?.id) {
-        throw Error(typeof result.error === "string" && result.error ? result.error : "Couldn't post your score. Try again.");
+        throw Error(typeof result.error === "string" && result.error ? result.error : "Couldn't save your score. Try again.");
       }
       try { localStorage.setItem(initialsKey,name); } catch {}
-      if (replay === runReplay) prepare(null);
-      if (ui.dialog.open && view === "entry" && !runReplay) {
-        void showBoard(result.entry.id);
-        ui.title.focus({preventScroll:true});
+      if (replay === runReplay && finishedRun === resultRun) {
+        runReplay = null;
+        finishedRun.posted = result.entry;
+        updatePostButton();
+        updateResultHint();
+        const board = refreshResultBoard();
+        if (ui.dialog.open && view === "entry") {
+          void showBoard(result.entry.id,board);
+          ui.title.focus({preventScroll:true});
+        }
       }
     } catch (error) {
       ui.entryStatus.textContent = error instanceof TypeError || error instanceof SyntaxError
-        ? "Couldn't post your score. Check your connection and try again." : error.message;
+        ? "Couldn't save your score. Check your connection and try again." : error.message;
     } finally {
       posting = false;
       syncEntry();
@@ -16618,7 +16839,12 @@ const leaderboard = (() => {
   }
 
   function prepare(replay) {
+    const request = resultsRequest;
+    resultsRequest = null;
+    request?.abort();
+    resultRun = null;
     runReplay = replay;
+    canSubmit = true;
     updatePostButton();
   }
 
@@ -16647,7 +16873,7 @@ const leaderboard = (() => {
         <div class="td-score-symbols" role="group" aria-label="Space, numbers and punctuation"></div>
         <div class="td-score-actions">
           <button class="td-score-backspace" type="button">Backspace</button>
-          <button class="td-score-submit" type="submit" disabled>Post score</button>
+          <button class="td-score-submit" type="submit" disabled>Save score</button>
         </div>
         <p class="td-score-entry-status" role="status"></p>
       </form>`;
@@ -16671,7 +16897,9 @@ const leaderboard = (() => {
       form:pick(".td-score-form"),confirmation:pick(".td-score-confirmation"),
       status:pick(".td-score-status"),retry:pick(".td-score-retry"),list:pick(".td-score-list"),
       backspace:pick(".td-score-backspace"),submit:pick(".td-score-submit"),
-      entryStatus:pick(".td-score-entry-status")
+      entryStatus:pick(".td-score-entry-status"),resultList:document.getElementById("resultTopFive"),
+      resultHint:document.getElementById("resultSaveHint"),resultStatus:document.getElementById("resultBoardStatus"),
+      resultRetry:document.getElementById("resultBoardRetry"),resultOpen:document.getElementById("resultBoardOpen")
     };
     pick(".td-score-close").addEventListener("click",()=>dialog.close());
     ui.retry.addEventListener("click",()=>{void showBoard(); ui.title.focus({preventScroll:true});});
@@ -16707,11 +16935,13 @@ const leaderboard = (() => {
     });
     open.addEventListener("click",()=>openFrom(open,"board"));
     post.addEventListener("click",()=>openFrom(post,"entry"));
+    ui.resultRetry.addEventListener("click",()=>{void refreshResultBoard();});
+    ui.resultOpen.addEventListener("click",()=>openFrom(ui.resultOpen,"board"));
     document.body.append(dialog);
     updatePostButton();
   }
 
-  return {init,prepare,currentRecord};
+  return {init,prepare,showResults,currentRecord};
 })();
 
 function initLeaderboard() {
@@ -17419,9 +17649,12 @@ function showWreck() {
   const more = newCars.length > 3 ? ` +${newCars.length - 3} more` : "";
   label(unlock,`Keys earned · ${newNames}${more}`);
   setMode("wrecked");
-  prepareLeaderboardEntry(rankedCapture?.replay ?? null);
+  wrecked.querySelector(".result-run-details").open = false;
+  wrecked.scrollTop = 0;
+  leaderboard.showResults(rankedCapture?.replay ?? null,score,run.wreck.distance);
   rankedCapture = null;
-  id("retry").focus({ preventScroll: true });
+  const saveScore = id("leaderboardPost");
+  (saveScore.hidden ? id("retry") : saveScore).focus({preventScroll:true});
 }
 
 function refreshHUD() {
