@@ -1,4 +1,4 @@
-import {gestureIntent,shouldLaunchGesture} from './deck-gestures.mjs';
+import {gestureIntent,shouldLaunchGesture,nextCardTap} from './deck-gestures.mjs';
 import {edgePanSpeed,easedEdgeVelocity} from './deck-hover.mjs';
 import {loopCopies,wrapScroll,cleanOrder,orderedIds,moveTitle} from './deck-loop.mjs';
 import {alphaBounds,cropLayout,restingLogoWidth} from './logo-layout.mjs';
@@ -111,7 +111,7 @@ function titleFor(item,forPreview=false){
  if(forPreview&&!label.querySelector('img'))label.classList.add('text-logo');
  return label;
 }
-let ignoreScrollUntil=0,programmaticScrollTarget=null,scrollTimer,gesture=null,holdTimer,suppressClickUntil=0;
+let ignoreScrollUntil=0,programmaticScrollTarget=null,scrollTimer,gesture=null,holdTimer,suppressClickUntil=0,lastCardTap=null;
 let hoverFrame=0,hoverPoint=null,previewId=null,previewTimer;
 let edgeFrame=0,edgePoint=null,edgeTime=0,edgeVelocity=0;
 let detailAnimationKey=null,detailAnimations=[],detailFrame=0;
@@ -273,6 +273,7 @@ function choose(id,scroll=false,center=true,waitForInfo=false,key=null) {
  if(scroll&&matchMedia('(max-width:700px)').matches)$('hero').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});
 }
 function render() {
+  lastCardTap=null;
   const focused=document.activeElement?.matches('.card-select')?document.activeElement.closest('.library-card')?.dataset.id:null;
   const visible=visibleCatalog();
   const selected=visible.find(p=>p.id===selectedId)||visible[0];
@@ -318,11 +319,12 @@ function render() {
   centerSelected();
   mediaObserver.disconnect();for(const video of $('library').querySelectorAll('video'))mediaObserver.observe(video);
 }
-function updateHint(){$('deck-hint').textContent=mobileInput()?'Swipe sideways to browse. Swipe up on a selected card to open. Hold a card to reorder.':'Hover to preview. Click to open. Drag a card to reorder.';}
+function updateHint(){$('deck-hint').textContent=mobileInput()?'Swipe to browse. Double-tap or swipe up on the selected card to open. Hold to reorder.':'Hover to preview. Click to open. Drag a card to reorder.';}
 window.addEventListener('resize',()=>{stopEdgePan();if(gesture)finishGesture({pointerId:gesture.id,type:'pointercancel'});updateHint();requestAnimationFrame(()=>{if(inDeck())render();else centerSelected();});});
-window.addEventListener('blur',()=>{stopEdgePan();if(gesture)finishGesture({pointerId:gesture.id,type:'pointercancel'});else if(reorder)endReorder();});
+window.addEventListener('blur',()=>{lastCardTap=null;stopEdgePan();if(gesture)finishGesture({pointerId:gesture.id,type:'pointercancel'});else if(reorder)endReorder();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopEdgePan();});
 const rail=$('library-viewport');
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('.card-select'))lastCardTap=null;},{capture:true});
 const playbackEpoch=performance.now();
 const mediaObserver=new IntersectionObserver(entries=>{
  for(const {target:video,isIntersecting} of entries){
@@ -383,9 +385,10 @@ rail.addEventListener('scroll',()=>{
 },{passive:true});
 rail.addEventListener('wheel',event=>{
  if(!event.deltaX&&!event.deltaY)return;
- stopEdgePan();programmaticScrollTarget=null;ignoreScrollUntil=0;
+ lastCardTap=null;stopEdgePan();programmaticScrollTarget=null;ignoreScrollUntil=0;
 },{passive:true});
 rail.addEventListener('pointerdown',event=>{
+ if(event.isPrimary===false){lastCardTap=null;if(gesture)finishGesture({pointerId:gesture.id,type:'pointercancel'});return;}
  if(!inDeck()||event.button!==0||event.target.closest('a,.tile-favorite'))return;
  stopEdgePan();
  cancelAnimationFrame(hoverFrame);hoverFrame=0;hoverPoint=null;
@@ -400,7 +403,7 @@ rail.addEventListener('pointerdown',event=>{
   gesture={id:event.pointerId,mode:'reorder',scroll:rail.scrollLeft,cardId:card.dataset.id};
   rail.setPointerCapture(event.pointerId);return;
  }
- gesture={id:event.pointerId,mouse:event.pointerType==='mouse',mobile:mobileInput(),x:event.clientX,y:event.clientY,scroll:rail.scrollLeft,dragged:false,mode:'pending',cardId:card.dataset.id,eligible:card.dataset.id===selectedId&&raisedId===selectedId,dx:0,dy:0,lastY:event.clientY,lastAt:performance.now(),upSpeed:0,lastMotion:0};
+ gesture={id:event.pointerId,pointerType:event.pointerType,startedAt:performance.now(),mouse:event.pointerType==='mouse',mobile:mobileInput(),x:event.clientX,y:event.clientY,scroll:rail.scrollLeft,dragged:false,mode:'pending',cardId:card.dataset.id,eligible:card.dataset.id===selectedId&&raisedId===selectedId,dx:0,dy:0,lastY:event.clientY,lastAt:performance.now(),upSpeed:0,lastMotion:0};
  choose(card.dataset.id,false,false,true,card.dataset.key);
  clearTimeout(holdTimer);holdTimer=setTimeout(()=>{
   if(!gesture||gesture.id!==event.pointerId||gesture.mode!=='pending')return;
@@ -418,7 +421,7 @@ rail.addEventListener('pointermove',event=>{
   if(g.mode==='pending')g.mode=gestureIntent(g.dx,g.dy);
   if(g.mode==='pending')return;
   clearTimeout(holdTimer);
-  g.dragged=true;
+  g.dragged=true;lastCardTap=null;
   if(!rail.hasPointerCapture(event.pointerId))rail.setPointerCapture(event.pointerId);
   if(g.mode==='horizontal'){
    if(g.mouse){event.preventDefault();rail.scrollLeft=g.scroll-g.dx;rail.classList.add('is-dragging');}
@@ -448,6 +451,7 @@ function finishGesture(event){
  const completed=gesture;gesture=null;rail.classList.remove('is-dragging');
  const cancelled=event.type==='pointercancel'||event.type==='lostpointercapture';
  if(completed.mode==='reorder'){
+  lastCardTap=null;
   if(rail.hasPointerCapture(event.pointerId))rail.releasePointerCapture(event.pointerId);
   if(!cancelled){updateReorderTarget(event.clientX,event.clientY);completeReorder();}else endReorder();
   updateHint();
@@ -457,7 +461,11 @@ function finishGesture(event){
  for(const card of $('library').children){card.classList.remove('is-pulling','can-launch');card.style.removeProperty('--pull-y');}
  if(rail.hasPointerCapture(event.pointerId))rail.releasePointerCapture(event.pointerId);
  updateHint();
- if(launch){suppressClickUntil=performance.now()+500;launchItem(completed.cardId);return;}
+ if(launch){lastCardTap=null;suppressClickUntil=performance.now()+500;launchItem(completed.cardId);return;}
+ const now=performance.now();
+ const tap=nextCardTap(lastCardTap,{id:completed.cardId,selected:completed.cardId===selectedId,pointerType:completed.pointerType,x:event.clientX,y:event.clientY,at:now,duration:now-completed.startedAt,travel:Math.hypot(event.clientX-completed.x,event.clientY-completed.y),dragged:completed.dragged||Math.abs(rail.scrollLeft-completed.scroll)>8,cancelled,blocked:completed.startedAt<suppressClickUntil});
+ lastCardTap=tap.pending;
+ if(tap.launch){clearTimeout(scrollTimer);suppressClickUntil=now+500;launchItem(completed.cardId);return;}
  if(completed.dragged){
   suppressClickUntil=performance.now()+350;
   if(completed.mode==='horizontal'){
@@ -468,9 +476,14 @@ function finishGesture(event){
  else if(!completed.mouse){clearTimeout(scrollTimer);scrollTimer=setTimeout(settleDeck,180);}
 }
 rail.addEventListener('pointerup',finishGesture);rail.addEventListener('pointercancel',finishGesture);
-rail.addEventListener('lostpointercapture',finishGesture);
+rail.addEventListener('lostpointercapture',event=>{
+ // Touch starts with implicit capture on the card. Moving capture to the rail
+ // emits a bubbling loss from that child; it is not a cancelled swipe.
+ if(event.target===rail&&!rail.hasPointerCapture(event.pointerId))finishGesture(event);
+});
 rail.addEventListener('click',event=>{if(performance.now()<suppressClickUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 function beginReorder(id){
+ lastCardTap=null;
  stopEdgePan();clearHover();programmaticScrollTarget=null;ignoreScrollUntil=0;
  rail.scrollTo({left:rail.scrollLeft,behavior:'instant'});
  reorder={id,target:null,after:false};suppressClickUntil=Infinity;

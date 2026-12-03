@@ -1,6 +1,8 @@
 /* Reference: user's 13122.png / 131222.png. Flat, parallel diagonal slabs;
    left-to-right descending paint order, fixed 25% overlap, no fan spacing. */
 .deck-hint{display:none}
+/* Keep native sideways/pinch navigation, but reserve double-tap for launch. */
+body[data-layout=deck] .card-select{touch-action:manipulation}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .dashboard-footer{justify-content:center;border-top-color:#f4f3ef66}
 .tile-art video,.hero-art-inner video,.panel-art video{display:block;width:100%;height:100%;object-fit:cover;object-position:center 35%}
@@ -12,7 +14,7 @@ body[data-layout=deck] .dashboard-header,body[data-layout=deck] .dashboard-foote
 body[data-layout=deck] .library-section{position:relative;padding-bottom:22px;flex:1;display:flex;flex-direction:column;justify-content:center}
 /* Filter the transparent rail after its scroll clip, so the silhouette casts
    onto the page too. Per-card box shadows still separate overlapping covers. */
-body[data-layout=deck] .library-viewport{width:100%;margin-inline:0;touch-action:pan-x;scroll-padding-inline:140px;cursor:pointer;scrollbar-width:none;filter:drop-shadow(0 10px 18px #000b)}
+body[data-layout=deck] .library-viewport{width:100%;margin-inline:0;touch-action:pan-x pinch-zoom;scroll-padding-inline:140px;cursor:pointer;scrollbar-width:none;filter:drop-shadow(0 10px 18px #000b)}
 body[data-layout=deck] .library-viewport::-webkit-scrollbar{display:none}
 body[data-layout=deck] .library-grid{--card-width:clamp(315px,26.6vw,476px);--card-height:calc(var(--card-width)*1.32);--skew-half:calc(var(--card-height)*.266);--stack-shadow:12px 2px 9px -3px #000e,26px 6px 22px -8px #000a;gap:0;padding:var(--deck-pad-top,54px) calc(var(--skew-half) + 26px) var(--deck-pad-bottom,36px);justify-content:center}
 body[data-layout=deck] .library-card,
