@@ -114,7 +114,7 @@ export default function Home() {
                 <p>A personal archive for rendered work, digital tools, downloads, and whichever signal is currently ruining my sleep schedule.</p>
                 <div className="identity-actions">
                   <a className="signal-button" href="/null-hand/">PLAY NULL HAND</a>
-                  <a className="signal-button" href="/thumb-drift/">PLAY THUMB DRIFT</a>
+                  <a className="signal-button" href="/thumb-drift/">PLAY KŌWAN DRIFT</a>
                   <button type="button" className="signal-button" onClick={() => jump("archive", "RENDER VAULT // OPEN")}>OPEN RENDER VAULT</button>
                   <a className="quiet-button" href="/MOTTLE/">LAUNCH MOTTLE ↗</a>
                 </div>
@@ -145,7 +145,7 @@ export default function Home() {
                 <span className="app-icon" aria-hidden="true">N</span><span><b>NULL HAND</b><small>Cyberdeck deckbuilder</small></span><em>PLAY</em>
               </a>
               <a className="app-tile" href="/thumb-drift/">
-                <span className="app-icon" aria-hidden="true">T</span><span><b>THUMB DRIFT</b><small>Endless arcade drifting</small></span><em>PLAY</em>
+                <span className="app-icon" aria-hidden="true">K</span><span><b>Kōwan Drift</b><small>Endless arcade drifting</small></span><em>PLAY</em>
               </a>
               <a className="app-tile app-tile--mottle" href="/MOTTLE/">
                 <span className="app-icon">M</span><span><b>MOTTLE</b><small>Image degradation &amp; mutation engine</small></span><em>OPEN ↗</em>

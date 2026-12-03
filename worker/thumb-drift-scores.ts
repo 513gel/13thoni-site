@@ -159,7 +159,7 @@ export async function handleThumbDriftScores(
 
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) {
-      return json({ error: "Post your run from Thumb Drift on 13th Oni." }, 403);
+      return json({ error: "Post your run from Kōwan Drift on 13th Oni." }, 403);
     }
     const type = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
     if (type !== "application/json") return json({ error: "The score submission must be JSON." }, 415);

@@ -37,14 +37,15 @@ test("renders the 13th Oni personal terminal with its local applications", async
   assert.match(html, /href="\/MOTTLE\/"/i);
   assert.match(html, /href="\/PIXEL-FORGE\/"/i);
   assert.match(html, /href="\/null-hand\/">PLAY NULL HAND<\/a>/);
-  assert.match(html, /href="\/thumb-drift\/">PLAY THUMB DRIFT<\/a>/);
+  assert.match(html, /href="\/thumb-drift\/">PLAY KŌWAN DRIFT<\/a>/);
   assert.match(html, /class="app-tile" href="\/thumb-drift\/"/);
+  assert.match(html, /<b>Kōwan Drift<\/b>/);
   assert.doesNotMatch(html, /href="\/(FORMATKILLER|RHYTHMGRID|BASSLIQUID|LOOPFORGE)\//i);
   assert.match(html, /RENDER VAULT/);
   assert.doesNotMatch(html, /open\.spotify\.com/i);
 });
 
-test("serves the standalone Thumb Drift build on the terminal origin", async () => {
+test("serves Kōwan Drift at the existing game link with its approved share artwork", async () => {
   const redirect = await request("/thumb-drift");
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get("location"), "http://localhost/thumb-drift/");
@@ -53,8 +54,17 @@ test("serves the standalone Thumb Drift build on the terminal origin", async () 
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = Buffer.from(await response.arrayBuffer());
-  assert.match(html.toString("utf8",0,2048), /<title>Thumb Drift/);
+  const head = html.toString("utf8",0,2048);
+  assert.match(head, /<title>Kōwan Drift \| Arcade Drift Game<\/title>/);
+  assert.match(head, /"alternateName":"Kowan Drift"/);
+  assert.match(head, /<link rel="canonical" href="https:\/\/13thoni\.com\/thumb-drift\/">/);
+  assert.match(head, /<meta property="og:image" content="https:\/\/13thoni\.com\/thumb-drift\/kowan-drift-logo\.png">/);
   assert.ok(html.equals(await readFile(new URL("../public/thumb-drift/index.html", import.meta.url))));
+
+  const shareArt = await request("/thumb-drift/kowan-drift-logo.png");
+  assert.equal(shareArt.status, 200);
+  const png = Buffer.from(await shareArt.arrayBuffer());
+  assert.ok(png.equals(await readFile(new URL("../public/thumb-drift/kowan-drift-logo.png", import.meta.url))));
 });
 
 test("serves NULL HAND and its game data on the terminal origin", async () => {
