@@ -1,0 +1,73 @@
+{
+  "status": "local mockups only; not approved for production",
+  "titlePlacement": "small existing logos / faithful application wordmarks at the bottom of each diagonal card",
+  "layoutReferences": ["User-supplied 13122.png (resting stack)","User-supplied 131222.png (hover foreground and explanation)"],
+  "titleAssets": {
+    "kowan-drift": "assets/logos/kowan-drift.png: unchanged existing public game logo",
+    "null-hand": "assets/logos/null-hand.png: unchanged existing Null Hand title-logo.png",
+    "retake": "original/games/retake/card/retake-logo.png: original transparent Retake Paste-Up wordmark supplied by the Retake chat; normalized to Mottle's visible width",
+    "mottle": "assets/logos/mottle.png: exact PNG extracted from Mottle's embedded wordmark",
+    "glyphshift": "HTML typography matching existing GLYPH / SHIFT wordmark",
+    "pixel-forge": "HTML typography matching existing PIXEL / FORGE wordmark",
+    "waterway": "assets/logos/waterway.png: unchanged Waterway Workbook public/waterway-wordmark.png"
+  },
+  "artwork": [
+    {
+      "application": "Mottle",
+      "title": "RAINGIRL",
+      "file": "assets/mottle-raingirl.gif",
+      "source": "User-supplied application output",
+      "presentation": "Preserve original GIF animation and portrait composition"
+    },
+    {
+      "application": "Glyphshift",
+      "title": "AW Skull 1",
+      "file": "assets/glyphshift-aw-skull.png",
+      "source": "User-supplied application output",
+      "presentation": "Preserve monochrome text artwork and full skull silhouette"
+    },
+    {
+      "application": "Pixel Forge",
+      "title": "Forge and hammer",
+      "file": "assets/pixel-forge.gif",
+      "source": "Original exact-grid draft animation with editable Pixel Forge project",
+      "presentation": "64x64 native frames, 24-frame loop, integer nearest-neighbor display; draft, not user-approved final artwork"
+    },
+    {
+      "application": "Null Hand",
+      "title": "Character, cards and combat showcase v3",
+      "file": "incoming/null-hand/story-loop/null-hand-showcase-v3.webm",
+      "poster": "incoming/null-hand/story-loop/null-hand-showcase-v3.png",
+      "standaloneGif": "incoming/null-hand/story-loop/null-hand-showcase-v3.gif",
+      "source": "Native Godot footage and original character/card assets exported and edited by the existing Card Game chat",
+      "presentation": "Caption-free v3: silent 540x675, 30fps, 13.2-second VP9 WebM (3,070,587 bytes). Nia attack, Patch/Momo close-ups, the hand, Cold Flush/Heat Leech cards and the actual knockout. No editorial captions or baked branding. Poster is used for reduced motion and video errors; the separate 400x500 GIF is preserved but not automatically loaded. Independently verified all three hashes, video metadata and identical decoded GIF first/last pixels. Reviewed source chat's phone resting/raised/reduced-motion proofs; its focal-point checks are recorded in the versioned manifest. Existing site logo and diagonal geometry retained. Local review only.",
+      "details": "incoming/null-hand/story-loop/asset-info-showcase-v3.json"
+    },
+    {
+      "application": "Retake",
+      "title": "Retake 1.3 gameplay trailer",
+      "file": "original/games/retake/card/retake-portrait.webm",
+      "fallbackVideo": "original/games/retake/card/retake-portrait.mp4",
+      "poster": "original/games/retake/card/retake-portrait.png",
+      "source": "Three actual Retake 1.3 takes from the existing Retake game chat; original Paste-Up wordmark",
+      "presentation": "800x1000, 30fps, 15 seconds, silent looping VP9 WebM (2,394,300 bytes), with H.264 fallback and reduced-motion poster. Center-framed with no baked title, captions or HUD. Full-bleed card, existing hover explanation and visible-width logo normalization. Playable release at /games/retake/; this dashboard remains local review only.",
+      "details": "incoming/retake/asset-info.json"
+    },
+    {
+      "application": "Waterway Workbook",
+      "title": "River home artwork",
+      "file": "assets/waterway-river.png",
+      "source": "Exact existing Waterway Workbook public/mattentity-splash.png, used by its home-river component",
+      "presentation": "Original pixel-treated river photograph with the application's existing wordmark; no generated replacement artwork"
+    },
+    {
+      "application": "Kōwan Drift",
+      "title": "Mile-three five-car trailer — sharp cut",
+      "file": "incoming/kowan-drift/trailer-mile-three/kowan-drift-mile-three-portrait.webm",
+      "poster": "incoming/kowan-drift/trailer-mile-three/kowan-drift-mile-three-portrait.png",
+      "source": "Actual isolated gameplay capture exported by the existing Thumb Drift chat",
+      "presentation": "800x1000 portrait, 15 seconds, 30 fps silent looping WebM. Existing sharp source without GIF downsampling. Static poster fallback; no automatic 70 MB GIF download.",
+      "details": "incoming/kowan-drift/trailer-mile-three/asset-info.json"
+    }
+  ]
+}

@@ -125,7 +125,7 @@ const worker = {
       return env.ASSETS.fetch(request);
     }
 
-    for (const app of ["FORMATKILLER", "RHYTHMGRID", "LOOPFORGE", "null-hand", "thumb-drift"]) {
+    for (const app of ["FORMATKILLER", "RHYTHMGRID", "LOOPFORGE", "null-hand", "thumb-drift", "games/retake"]) {
       if (url.pathname === `/${app}`) {
         url.pathname = `/${app}/`;
         return Response.redirect(url.toString(), 308);
@@ -148,6 +148,12 @@ const worker = {
           return result.response();
         },
       }, allowedWidths);
+    }
+
+    if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/") {
+      const library = new URL(request.url);
+      library.pathname = "/library/";
+      return env.ASSETS.fetch(new Request(library, request));
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname !== "/" && !url.pathname.startsWith("/r/")) {

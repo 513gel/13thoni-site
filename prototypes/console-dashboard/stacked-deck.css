@@ -1,0 +1,121 @@
+/* Reference: user's 13122.png / 131222.png. Flat, parallel diagonal slabs;
+   left-to-right descending paint order, fixed 25% overlap, no fan spacing. */
+.deck-hint{display:none}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.dashboard-footer{justify-content:center;border-top-color:#f4f3ef66}
+.tile-art video,.hero-art-inner video,.panel-art video{display:block;width:100%;height:100%;object-fit:cover;object-position:center 35%}
+body[data-layout=deck] .console-shell{max-width:none;padding-inline:0;min-height:calc(100svh - var(--study-bar-height,68px));display:flex;flex-direction:column}
+body[data-layout=deck] .dashboard-header{flex-shrink:0}
+body[data-layout=deck] #dashboard{flex:1}
+body[data-layout=deck] .dashboard-footer{min-height:64px;flex-shrink:0}
+body[data-layout=deck] .dashboard-header,body[data-layout=deck] .dashboard-footer{width:calc(100% - clamp(36px,8vw,144px));max-width:1576px;margin-inline:auto}
+body[data-layout=deck] .library-section{position:relative;padding-bottom:22px;flex:1;display:flex;flex-direction:column;justify-content:center}
+/* Filter the transparent rail after its scroll clip, so the silhouette casts
+   onto the page too. Per-card box shadows still separate overlapping covers. */
+body[data-layout=deck] .library-viewport{width:100%;margin-inline:0;touch-action:pan-x;scroll-padding-inline:140px;cursor:pointer;scrollbar-width:none;filter:drop-shadow(0 10px 18px #000b)}
+body[data-layout=deck] .library-viewport::-webkit-scrollbar{display:none}
+body[data-layout=deck] .library-grid{--card-width:clamp(315px,26.6vw,476px);--card-height:calc(var(--card-width)*1.32);--skew-half:calc(var(--card-height)*.266);--stack-shadow:12px 2px 9px -3px #000e,26px 6px 22px -8px #000a;gap:0;padding:var(--deck-pad-top,54px) calc(var(--skew-half) + 26px) var(--deck-pad-bottom,36px);justify-content:center}
+body[data-layout=deck] .library-card,
+body[data-layout=deck] .library-card.is-selected,
+body[data-layout=deck] .library-card:not(.is-selected):hover{height:var(--card-height);width:var(--card-width);flex:0 0 var(--card-width);aspect-ratio:auto;transform:none;border-radius:0;box-shadow:none;background:none;isolation:auto;z-index:var(--deck-order);pointer-events:none;transition:none}
+body[data-layout=deck] .library-card+.library-card,
+body[data-layout=deck] .library-card.is-selected+.library-card{margin-left:calc(var(--card-width)*-.25)}
+/* Positive side-cast lands on the next card; keep shadow changes off the
+   animation timeline so only the existing transform is composited. */
+body[data-layout=deck] .card-select{pointer-events:auto;transform:translate3d(0,0,0) skewX(28deg);border:8px solid #62636a;border-radius:7px;background:#111;box-shadow:inset 0 0 0 1px #929399,0 0 16px 2px #000b,0 14px 26px 4px #000b,var(--stack-shadow);cursor:pointer;will-change:transform;backface-visibility:hidden;transition:transform 190ms cubic-bezier(.16,1,.3,1),border-color 100ms linear}
+body[data-layout=deck] .library-card.is-selected .card-select{border-color:#62636a;box-shadow:inset 0 0 0 1px #929399,0 0 16px 2px #000b,0 14px 26px 4px #000b,var(--stack-shadow)}
+body[data-layout=deck] .tile-art{left:calc(var(--skew-half)*-1);right:auto;width:calc(100% + var(--skew-half)*2);height:100%;transform:skewX(-28deg);transform-origin:center;background:#08090c}
+/* Full-bleed is the default contract for every present and future cover. */
+body[data-layout=deck] .tile-art img,body[data-layout=deck] .tile-art video{object-fit:cover!important;object-position:50% 38%;pointer-events:none}
+/* Keep RAINGIRL upright and right of center, looking left into the deck.
+   Extra scale preserves full bleed after the lateral framing adjustment. */
+body[data-layout=deck] [data-id=mottle] .tile-art img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-position:50% 28%;transform:translateX(8%) scale(1.22);transform-origin:center}
+/* Glyphshift retains its diagonal framing; source files are never altered. */
+body[data-layout=deck] [data-id=glyphshift] .tile-art img{position:absolute;left:50%;top:50%;width:auto;max-width:none;height:calc(var(--card-height)*1.6 + var(--card-width)*.67);transform:translate(-50%,-50%) rotate(-28deg);transform-origin:center}
+body[data-layout=deck] .lower-third,
+body[data-layout=deck] .library-card.is-selected .lower-third{inset:auto 0 0;height:31%;padding:20px 12px 17px 28%;justify-content:flex-end;align-items:flex-end;text-align:right;background:linear-gradient(transparent,#08090ad9 55%,#08090a 100%)}
+body[data-layout=deck] .lower-third>small,
+body[data-layout=deck] .lower-third>span{display:none}
+body[data-layout=deck] .lower-third>b{transform:skewX(-28deg);transform-origin:center;display:block;width:100%;font-size:23px;font-weight:900;font-style:italic;letter-spacing:-1px;line-height:1.05;margin:0;text-shadow:0 2px 4px #000;white-space:normal}
+body[data-layout=deck] .has-preview .lower-third{background:transparent}
+body[data-layout=deck] .has-preview .lower-third>b{opacity:0}
+body[data-layout=deck] .lower-third .title-logo{display:block;width:100%;height:auto;max-height:70px;object-fit:contain;object-position:right bottom}
+body[data-layout=deck] .lower-third .mottle-logo{height:34px;object-fit:contain;image-rendering:auto}
+body[data-layout=deck] [data-id=pixel-forge] .lower-third b{font:900 22px/1.02 Consolas,'Courier New',monospace;letter-spacing:-1px}
+body[data-layout=deck] [data-id=pixel-forge] .brand-second{color:#ff4051}
+body[data-layout=deck] [data-id=glyphshift] .lower-third b{font:900 23px/1 Consolas,'Courier New',monospace;letter-spacing:-1.6px}
+body[data-layout=deck] [data-id=glyphshift] .brand-second{color:#a8a9af}
+body[data-layout=deck] .tile-launch{display:none}
+.tile-reorder{display:none}
+body[data-layout=deck] .tile-favorite,body[data-layout=deck] .tile-reorder{display:grid;place-items:center;pointer-events:auto;position:absolute;top:14px;bottom:auto;right:auto;width:44px;height:44px;min-height:44px;border:0;border-radius:7px;background:transparent;color:#fff;z-index:20;transition:transform 190ms cubic-bezier(.16,1,.3,1),opacity 140ms ease-out}
+body[data-layout=deck] .tile-favorite{left:calc(50% + 4px);opacity:.38;filter:drop-shadow(0 1px 3px #000)}
+body[data-layout=deck] .tile-favorite svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;pointer-events:none}
+body[data-layout=deck] .tile-favorite:hover,body[data-layout=deck] .tile-favorite:focus-visible{opacity:1;background:#11131c50}
+body[data-layout=deck] .tile-favorite[aria-pressed=true]{color:#ffd591;opacity:.82}
+body[data-layout=deck] .tile-favorite[aria-pressed=true] svg{fill:currentColor;stroke-width:1.2}
+body[data-layout=deck] .tile-reorder{left:calc(50% - 90px);width:auto;padding-inline:12px;background:#11131cee;font-size:14px;cursor:grab;touch-action:none}
+/* Keyboard users retain an ordering control; no visible six-dot handle. */
+body[data-layout=deck] .tile-reorder:not(:focus-visible){width:1px;height:1px;min-height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+body[data-layout=deck] .is-raised .tile-favorite,body[data-layout=deck] .is-raised .tile-reorder{transform:translateY(-24px)}
+body[data-layout=deck] .is-reordering{opacity:.4}
+body[data-layout=deck] .is-drop-target .card-select{border-color:#ffcf80;box-shadow:0 0 0 3px #ffcf8070,var(--stack-shadow)}
+body[data-layout=deck] .is-drop-target:after{content:attr(data-drop-label);position:absolute;top:45%;left:10px;z-index:650;padding:10px 14px;background:#15171fee;border:1px solid #ffcf80;border-radius:5px;font-size:14px;pointer-events:none;white-space:nowrap}
+body[data-layout=deck] .library-card:focus-within{z-index:var(--deck-order)}
+body[data-layout=deck] .library-card.is-settling{z-index:400}
+body[data-layout=deck] .library-card.is-raised{z-index:500}
+body[data-layout=deck] .library-card.is-raised .card-select{transform:translate3d(0,-24px,0) skewX(28deg) scale(1.06);border-color:#b9bbc4;filter:none;box-shadow:inset 0 0 0 1px #d6d7dd,0 0 22px 5px #000c,0 22px 38px 8px #000d,16px 18px 32px 5px #000a}
+body[data-layout=deck] .library-card.is-pulling .card-select{transform:translateY(var(--pull-y,-13px)) skewX(28deg) scale(1.035);transition:none}
+body[data-layout=deck] .library-card.is-pulling.can-launch .card-select{border-color:#f4bc7a}
+body[data-layout=deck] .deck-preview{position:absolute;z-index:600;display:block;width:min(430px,calc(100% - 24px));min-height:0;padding:0;margin:0!important;background:transparent;border:0;box-shadow:none;pointer-events:auto;user-select:text;animation:none}
+body[data-layout=deck] .deck-preview:before{display:none}
+body[data-layout=deck] .preview-brand{--brand-reference-height:86px;padding:0 4px 13px;transform-origin:top left;filter:drop-shadow(0 3px 7px #000)}
+body[data-layout=deck] .preview-body{padding:20px 23px;background:#24262e;border:1px solid #737680;border-radius:5px;box-shadow:0 12px 28px #0009;transform-origin:top center}
+body[data-layout=deck] .deck-preview small{display:block;font:14px/1.5 Arial,Helvetica,sans-serif;color:#bec1cd;margin-bottom:8px}
+/* Mottle's approved visible width, with proportions preserved for each mark. */
+body[data-layout=deck] .deck-preview h2{width:min(100%,calc(var(--brand-reference-height)*437/120));font-size:48px;line-height:1;margin:0;letter-spacing:-1.5px}
+body[data-layout=deck] .preview-brand b{display:block;width:100%;font-weight:900;font-style:italic}
+body[data-layout=deck] .preview-logo-window{display:block;position:relative;width:100%;overflow:hidden}
+body[data-layout=deck] .preview-logo-window .title-logo{position:absolute;display:block;max-width:none;width:100%;height:100%;left:0;top:0;object-fit:fill}
+body[data-layout=deck] .preview-brand b.text-logo{width:max-content;white-space:nowrap}
+body[data-layout=deck] .preview-brand .brand-second{color:#a8a9af}
+body[data-layout=deck][data-selection=pixel-forge] .preview-brand .brand-second{color:#ff4051}
+body[data-layout=deck][data-selection=glyphshift] .preview-brand b,body[data-layout=deck][data-selection=pixel-forge] .preview-brand b{font-family:Consolas,'Courier New',monospace}
+body[data-layout=deck] .deck-preview p{font-size:17px;line-height:1.55;max-width:none;color:#f0f0f4}
+body[data-layout=deck] .deck-preview .launch{display:none}
+body[data-layout=deck] .deck-controls{margin:0 0 8px;gap:20px}
+body[data-layout=deck] .deck-hint{display:none;margin:0 0 24px;text-align:center;font-size:14px;color:#b8bac5;line-height:1.5}
+body[data-layout=deck] .library-viewport.is-dragging{cursor:grabbing}
+@media(max-width:700px){
+ body[data-layout=deck] .opening-line{display:none}
+ body[data-layout=deck] .section-heading{margin:20px 0 0}
+ body[data-layout=deck] .section-heading h2{font-size:24px}
+ /* Include the 28-degree diagonal and raised scale within a narrow phone. */
+ body[data-layout=deck] .library-grid{--card-width:min(50vw,280px);--card-height:calc(var(--card-width)*1.42);justify-content:flex-start;padding-top:var(--deck-pad-top,45px);padding-bottom:var(--deck-pad-bottom,35px)}
+ body[data-layout=deck] .card-select{border-width:7px}
+ body[data-layout=deck] .lower-third>b{font-size:23px}
+ body[data-layout=deck] .lower-third .title-logo{max-height:60px}
+ body[data-layout=deck] .deck-preview{position:relative;left:0!important;top:auto!important;width:calc(100% - 36px);margin:0 18px 18px!important;padding:0}
+ body[data-layout=deck] .preview-brand{--brand-reference-height:70px}
+ body[data-layout=deck] .deck-preview{pointer-events:auto}
+ body[data-layout=deck] .deck-preview .launch{display:flex;margin-top:14px;min-height:44px;font-size:14px}
+ body[data-layout=deck] .deck-controls{margin-top:8px}
+ body[data-layout=deck] .deck-hint{display:block}
+}
+@media(prefers-reduced-motion:reduce){body[data-layout=deck] .card-select{transition:none}body[data-layout=deck] .deck-preview{animation:none}}
+/* Approved category treatment: a quiet bottom edge, not an inner rim. */
+body[data-layout=deck] .library-card[data-kind=game]{--category-accent:#bd7569;--category-raised:#e89b8e}
+body[data-layout=deck] .library-card[data-kind=app]{--category-accent:#9a88c4;--category-raised:#c4aff0}
+body[data-layout=deck] .library-card[data-kind=project]{--category-accent:#64a89e;--category-raised:#8fd7ca}
+body[data-layout=deck] .library-card{--trim-color:var(--category-accent)}
+body[data-layout=deck] .library-card.is-raised{--trim-color:var(--category-raised)}
+body[data-layout=deck] .library-card .card-select{border:4px solid #343842;border-radius:5px}
+body[data-layout=deck] .library-card.is-raised .card-select{border-color:#6d7280}
+body[data-layout=deck] .card-select::after{content:'';position:absolute;inset:auto 0 0;height:5px;z-index:3;pointer-events:none;background:var(--trim-color)}
+/* Center in the exposed three quarters at rest, then in the full raised cover.
+   Alpha-cropped windows give padded PNGs and wordmarks equal visible widths. */
+body[data-layout=deck] .lower-third,body[data-layout=deck] .library-card.is-selected .lower-third{padding:0;text-align:center}
+body[data-layout=deck] .lower-third>b{position:absolute;left:62.5%;bottom:var(--rest-logo-bottom,28px);width:var(--rest-logo-width,160px);transform:translateX(-50%) skewX(-28deg);transition:left 190ms cubic-bezier(.16,1,.3,1);white-space:nowrap}
+body[data-layout=deck] .is-raised .lower-third>b{left:50%}
+body[data-layout=deck] .card-logo-window{display:block;position:relative;width:100%;overflow:hidden}
+body[data-layout=deck] .card-logo-window .title-logo{display:block;position:absolute;max-width:none;max-height:none;width:100%;height:100%;left:0;top:0;object-fit:fill}
+body[data-layout=deck] .wordmark-text{display:inline-block;width:max-content;white-space:nowrap}

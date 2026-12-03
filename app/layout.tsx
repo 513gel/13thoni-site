@@ -9,12 +9,12 @@ const mono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://13thoni.com"),
-  title: "13th Oni — Personal Terminal",
-  description: "The 13th Oni personal terminal: renders, wallpapers, tools, and signal archives.",
+  title: "13th Oni — Games & Apps",
+  description: "Play Kōwan Drift, NULL HAND and Retake. Explore Mottle, Pixel Forge, Glyphshift and Waterway Workbook.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "13th Oni — Personal Terminal",
-    description: "Renders, wallpapers, tools, and the current signal.",
+    title: "13th Oni — Games & Apps",
+    description: "Games, creative tools and projects by 13th Oni.",
     url: "https://13thoni.com",
     siteName: "13th Oni",
     type: "website",

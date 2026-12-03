@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>13th Oni · Dashboard studies</title>
+  <link rel="stylesheet" href="mockups.css">
+  <link rel="stylesheet" href="stacked-deck.css">
+  <link rel="stylesheet" href="border-studies.css">
+</head>
+<body data-layout="deck">
+  <div class="study-bar">
+    <span><b>Dashboard studies</b><small>Local mockup · live site unchanged</small></span>
+    <div class="study-options" aria-label="Compare layouts">
+      <button data-layout="deck" aria-pressed="true">Deck</button>
+      <button data-layout="console" aria-pressed="false">Console</button>
+      <button data-layout="library" aria-pressed="false">Library</button>
+      <button data-layout="focus" aria-pressed="false">Focus</button>
+    </div>
+    <button id="boot-replay">Preview startup</button>
+    <section id="border-study" class="border-study" aria-label="Card border comparison" hidden>
+      <div class="border-choices" role="group" aria-label="Border treatment">
+        <button type="button" data-border="full" aria-pressed="false">A · Full border</button>
+        <button type="button" data-border="inner" aria-pressed="false">B · Inner rim</button>
+        <button type="button" data-border="bottom" aria-pressed="false">C · Bottom edge</button>
+        <button type="button" data-border="corners" aria-pressed="false">D · Corners</button>
+      </div>
+      <p class="border-note" id="border-note" aria-live="polite"></p>
+      <div class="border-key" aria-label="Category colors">
+        <span class="games"><i aria-hidden="true"></i>Games</span>
+        <span class="apps"><i aria-hidden="true"></i>Apps</span>
+        <span class="projects"><i aria-hidden="true"></i>Projects</span>
+      </div>
+    </section>
+  </div>
+  <div class="console-shell">
+    <header class="dashboard-header">
+      <a href="./" class="brand" aria-label="13th Oni dashboard"><img src="/original/brand/oni-emblem.png" alt=""><span>13TH ONI</span></a>
+      <nav class="category-nav" aria-label="Library categories">
+        <button data-category="all" aria-current="page">Home</button>
+        <button data-category="game">Games</button>
+        <button data-category="app">Apps</button>
+        <button data-category="project">Projects</button>
+      </nav>
+      <div class="header-tools">
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Search library" placeholder="Find something…"></label>
+        <button class="favorite-filter" id="favorites" aria-label="Show favorites" aria-pressed="false">☆</button>
+        <time id="clock"></time>
+      </div>
+    </header>
+    <main id="dashboard">
+      <section class="hero" id="hero" aria-labelledby="hero-title">
+        <div class="hero-art" id="hero-art"></div>
+        <div class="hero-copy">
+          <span class="hero-category" id="hero-category"></span>
+          <h1 id="hero-title"></h1>
+          <p id="hero-description"></p>
+          <div class="hero-actions">
+            <a class="launch" id="launch" target="_blank" rel="noopener">Open app</a>
+            <button id="favorite" aria-label="Add to favorites" aria-pressed="false">☆</button>
+          </div>
+          <small id="hero-note"></small>
+        </div>
+      </section>
+      <section class="library-section" aria-labelledby="library-title">
+        <h1 id="library-title" class="sr-only">Library</h1>
+        <div class="library-viewport" id="library-viewport" aria-label="Browse titles"><div class="library-grid" id="library"></div></div>
+        <section id="deck-preview" class="deck-preview" aria-labelledby="preview-title" hidden>
+          <div class="preview-brand"><h2 id="preview-title"></h2></div>
+          <div class="preview-body"><small id="preview-kind"></small><p id="preview-description" aria-live="polite"></p>
+            <a id="preview-launch" class="launch" target="_blank" rel="noopener">Open app</a>
+          </div>
+        </section>
+        <span id="deck-position" class="sr-only" aria-live="polite" aria-atomic="true"></span>
+        <span id="deck-status" class="sr-only" role="status"></span>
+        <p class="deck-hint" id="deck-hint"></p>
+        <div class="empty" id="empty" hidden><h2>Nothing here yet.</h2><p>Try another search or category.</p><button id="reset">Show everything</button></div>
+      </section>
+      <aside class="selection-panel" id="selection-panel" aria-label="Selected title"></aside>
+    </main>
+    <footer class="dashboard-footer"><span>十三鬼 <b>13TH ONI</b></span></footer>
+  </div>
+  <section id="boot" class="boot-screen" hidden aria-label="13th Oni startup">
+    <div class="boot-code" aria-hidden="true"><span>XIII BIOS // REV 0.13.7</span><span>MEMORY INTEGRITY...........PASS</span><span>SIGNAL ARRAY...............ONLINE</span><span>RENDER VAULT...............MOUNTED</span><span>ACCESS PROTOCOL............REQUESTED</span><span>OBSERVER TOKEN.............ISSUED</span><span>GUEST PRIVILEGE............GRANTED</span></div>
+    <div class="boot-mark"><img src="/original/brand/oni-emblem.png" alt=""><p>13TH ONI</p><span>PERSONAL TERMINAL ACCESS GRANTED</span></div>
+    <button id="skip-boot">Skip initialization</button>
+  </section>
+  <script src="mockups.js" type="module"></script>
+</body>
+</html>

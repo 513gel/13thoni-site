@@ -11,7 +11,7 @@ const scripts=new Map();
 function source(app){if(!scripts.has(app)){const file=app==='GLYPHSHIFT'?'app.js':'index.html';let s=fs.readFileSync(path.join(root,'public',app,file),'utf8');if(file==='index.html')s=[...s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');scripts.set(app,s)}return scripts.get(app)}
 function fn(app,name){const s=source(app),tree=ts.createSourceFile('app.js',s,ts.ScriptTarget.Latest,true);let result;function visit(node){if(ts.isFunctionDeclaration(node)&&node.name?.text===name)result=node.getText(tree);ts.forEachChild(node,visit)}visit(tree);assert.ok(result,`Missing function ${name}`);return result}
 
-test('all repaired standalone scripts parse',()=>{for(const app of ['MOTTLE','PIXEL-FORGE','GLYPHSHIFT'])new vm.Script(source(app))});
+test('all repaired standalone scripts parse',()=>{for(const app of ['MOTTLE','PIXEL-FORGE','GLYPHSHIFT','games/retake'])new vm.Script(source(app))});
 
 test('Pixel Forge project validation rejects malformed pixels, active indexes and palettes',()=>{
  const c=vm.createContext({Uint8ClampedArray});vm.runInContext(fn('PIXEL-FORGE','parsePixelProject'),c);

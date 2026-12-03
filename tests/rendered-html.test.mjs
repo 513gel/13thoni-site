@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -29,17 +30,16 @@ async function request(pathname, init = {}) {
   );
 }
 
-test("renders the 13th Oni personal terminal with its local applications", async () => {
+test("serves the approved library homepage without mockup controls", async () => {
   const response = await request("/");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /13th Oni — Personal Terminal/i);
-  assert.match(html, /href="\/MOTTLE\/"/i);
-  assert.match(html, /href="\/PIXEL-FORGE\/"/i);
-  assert.match(html, /href="\/null-hand\/">PLAY NULL HAND<\/a>/);
-  assert.match(html, /href="\/thumb-drift\/">PLAY KŌWAN DRIFT<\/a>/);
-  assert.match(html, /class="app-tile" href="\/thumb-drift\/"/);
-  assert.match(html, /<b>Kōwan Drift<\/b>/);
+  assert.match(html, /13th Oni — Games &amp; Apps/i);
+  for(const route of ['MOTTLE','PIXEL-FORGE','GLYPHSHIFT','null-hand','thumb-drift','games/retake'])assert.ok(html.includes(`href="https://13thoni.com/${route}/"`),route);
+  assert.match(html, /waterwayworkbook\.com/);
+  assert.match(html, /data-published="true"/);
+  assert.match(html, /<base href="\/library\/releases\/[a-f0-9]{16}\/">/);
+  assert.doesNotMatch(html, /Dashboard studies|border-studies|study-bar|Local mockup|\/original\//);
   assert.doesNotMatch(html, /href="\/(FORMATKILLER|RHYTHMGRID|BASSLIQUID|LOOPFORGE)\//i);
   assert.match(html, /RENDER VAULT/);
   assert.doesNotMatch(html, /open\.spotify\.com/i);
@@ -87,13 +87,60 @@ test("serves NULL HAND and its game data on the terminal origin", async () => {
   assert.equal(new TextDecoder().decode(new Uint8Array(await pack.arrayBuffer()).slice(0, 4)), "GDPC");
 });
 
-test("adds the locked review drop to each 13OS Start menu without adding it to the launcher", async () => {
-  const [home, taskbar] = await Promise.all([
-    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../public/13os-taskbar.js", import.meta.url), "utf8"),
-  ]);
-  assert.match(home, /REVIEW DROP \/\/ LOCKED/);
+test("serves the full-bleed Retake 1.4.1 release without an app shell or iframe", async () => {
+  const redirect = await request("/games/retake?touch=1&library=http%3A%2F%2F127.0.0.1%3A59994%2F%23deck");
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.get("location"), "http://localhost/games/retake/?touch=1&library=http%3A%2F%2F127.0.0.1%3A59994%2F%23deck");
+  const response = await request("/games/retake/");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+  const payload = Buffer.from(await response.arrayBuffer());
+  assert.equal(createHash("sha256").update(payload).digest("hex"), "5c9de595e7f8a3c6382c7628b7f1843ab6e43b1206561d009766b6b955c24304");
+  assert.ok(payload.equals(await readFile(new URL("../public/games/retake/index.html", import.meta.url))));
+  assert.match(payload.toString(), /<title>Retake — Skate filming game<\/title>/);
+  assert.doesNotMatch(payload.toString(), /<iframe\b/i);
+});
+
+test("hosts Retake's original card trailer, poster and logo intact", async () => {
+  const assets = {
+    "retake-portrait.webm": "ec30e3b5334aec7725154e72c539aac2ef908690c1ffbc6a970e4159e34f6c99",
+    "retake-portrait.mp4": "709ecfb841459c170be306c7c1ff4d314a3c8475eee8d42ecac3353117540fd2",
+    "retake-portrait.png": "8fefe2c5cba9dfbcecea7a2e9957dc443d498411542f4cb3e1c4bda11228d290",
+    "retake-logo.png": "ef0fe17f0572ad313b70dc8bfc063b8e1be7ac03cff0be4df5cee799b741b9e5",
+    "retake-logo.svg": "3dbfabd64e1655454b0f48a96a15c896603bcacacfece81c62240688cb3559ef",
+  };
+  for (const [name, expected] of Object.entries(assets)) {
+    const response = await request("/games/retake/card/" + name);
+    assert.equal(response.status, 200, name);
+    assert.equal(createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex"), expected, name);
+  }
+});
+
+test("keeps the private review drop in app Start menus but out of the public library", async () => {
+  const taskbar=await readFile(new URL("../public/13os-taskbar.js", import.meta.url), "utf8");
+  const home=await (await request('/')).text();
+  assert.doesNotMatch(home, /REVIEW DROP|5c881e9e710d4aa0b92d/);
   assert.match(taskbar, /REVIEW DROP \/\/ LOCKED/);
+});
+
+test("library release assets match their manifest and contain only approved media", async()=>{
+  const manifest=JSON.parse(await readFile(new URL('../public/library/release.json',import.meta.url),'utf8'));
+  assert.equal(manifest.titles.length,7);
+  for(const file of manifest.files){
+    const response=await request('/library/'+file.path);
+    assert.equal(response.status,200,file.path);
+    const payload=Buffer.from(await response.arrayBuffer());
+    assert.equal(payload.length,file.bytes);
+    assert.equal(createHash('sha256').update(payload).digest('hex'),file.sha256,file.path);
+    assert.doesNotMatch(file.path,/incoming|high\.gif|review-drop/);
+  }
+  const prefix=`../public/library/releases/${manifest.version}/`;
+  const css=await readFile(new URL(prefix+'stacked-deck.css',import.meta.url),'utf8');
+  assert.match(css,/height:5px.*var\(--trim-color\)/);
+  assert.match(css,/left:62\.5%/);
+  const js=await readFile(new URL(prefix+'mockups.js',import.meta.url),'utf8');
+  assert.doesNotMatch(js,/\/api\/media|mountBorderStudy/);
+  assert.match(js,/oni-boot-seen/);
 });
 
 test("serves the private review drop only at its direct unlisted route", async () => {

@@ -1,1 +1,9 @@
 public/thumb-drift/index.html -text
+# Preserve the checksum-pinned Retake build byte for byte.
+public/games/retake/index.html -text
+# Content-addressed library text must have identical bytes on Windows and Linux.
+public/library/**/*.mjs text eol=lf
+public/library/**/*.js text eol=lf
+public/library/**/*.css text eol=lf
+public/library/*.html text eol=lf
+public/library/*.json text eol=lf

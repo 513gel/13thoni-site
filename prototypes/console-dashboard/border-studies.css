@@ -1,0 +1,49 @@
+/* Optional comparison only. Without ?border-study=1 the deck is unchanged. */
+body[data-border-study=true] .study-options,
+body[data-border-study=true] #boot-replay{display:none}
+body[data-border-study=true] .study-bar{gap:28px;align-items:center}
+.border-study{flex:1;max-width:1000px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center}
+.border-choices{display:flex;gap:6px;grid-column:1/-1;flex-wrap:wrap}
+.border-choices button{min-height:44px;min-width:128px;padding:8px 17px;border:1px solid #50545f;border-radius:5px;color:#cfd1da;font-size:14px;white-space:nowrap}
+.border-choices button:hover{border-color:#9b9fac;color:#fff}
+.border-choices button[aria-pressed=true]{background:#f0eee9;border-color:#f0eee9;color:#15161b;font-weight:700}
+.border-note{min-height:40px;margin:0;display:flex;align-items:center;font:14px/20px Arial,Helvetica,sans-serif;color:#c7cad3}
+.border-key{display:flex;gap:16px;align-items:center;font-size:14px;color:#d6d8df}
+.border-key span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.border-key i{width:9px;height:9px;border-radius:2px;background:var(--key-color)}
+.border-key .games{--key-color:#bd7569}.border-key .apps{--key-color:#9a88c4}.border-key .projects{--key-color:#64a89e}
+
+body[data-layout=deck][data-border-study=true] .library-card[data-kind=game]{--category-accent:#bd7569;--category-raised:#e89b8e}
+body[data-layout=deck][data-border-study=true] .library-card[data-kind=app]{--category-accent:#9a88c4;--category-raised:#c4aff0}
+body[data-layout=deck][data-border-study=true] .library-card[data-kind=project]{--category-accent:#64a89e;--category-raised:#8fd7ca}
+body[data-layout=deck][data-border-study=true] .library-card{--trim-color:var(--category-accent)}
+body[data-layout=deck][data-border-study=true] .library-card.is-raised{--trim-color:var(--category-raised)}
+body[data-layout=deck][data-border-study=true] .library-card .card-select{border-width:4px;border-color:#343842;border-radius:5px}
+body[data-layout=deck][data-border-study=true] .library-card.is-raised .card-select{border-color:#6d7280}
+body[data-layout=deck][data-border-study=true] .card-select::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:1px}
+body[data-layout=deck][data-border-style=full] .library-card .card-select{border-color:var(--trim-color)}
+body[data-layout=deck][data-border-style=full] .library-card.is-raised .card-select{border-color:var(--trim-color)}
+body[data-layout=deck][data-border-style=inner] .card-select::after{border:2px solid var(--trim-color);opacity:.9}
+body[data-layout=deck][data-border-style=bottom] .card-select::after{top:auto;height:5px;background:var(--trim-color)}
+body[data-layout=deck][data-border-style=corners] .card-select::after{
+ --corner-size:40px;
+ background:linear-gradient(var(--trim-color),var(--trim-color)) left top/var(--corner-size) 3px no-repeat,
+ linear-gradient(var(--trim-color),var(--trim-color)) left top/3px var(--corner-size) no-repeat,
+ linear-gradient(var(--trim-color),var(--trim-color)) right bottom/var(--corner-size) 3px no-repeat,
+ linear-gradient(var(--trim-color),var(--trim-color)) right bottom/3px var(--corner-size) no-repeat;
+}
+@media(max-width:900px){
+ body[data-border-study=true] .study-bar{flex-wrap:wrap;gap:10px;padding:12px 18px}
+ body[data-border-study=true] .study-bar>span{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px}
+ .border-study{width:100%;flex-basis:100%;grid-template-columns:minmax(0,1fr);gap:5px}
+ .border-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ .border-choices button{padding-inline:9px;min-width:0}
+ .border-key{gap:18px}
+}
+@media(max-width:520px){
+ body[data-border-study=true] .study-bar>span{align-items:flex-start;flex-direction:column;gap:3px}
+ body[data-border-study=true] .study-bar small{font-size:12px}
+ .border-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .border-choices button{font-size:14px}
+ body[data-layout=deck][data-border-style=corners] .card-select::after{--corner-size:28px}
+}
