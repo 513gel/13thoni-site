@@ -1424,29 +1424,10 @@ h1 { font-size: clamp(36px, 5vw, 68px); margin-block: 18px 19px; }
 
 .td-tutorial-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  gap: 12px;
   margin: 0;
   padding: 12px clamp(15px,4vw,25px) 17px;
-}
-
-.td-tutorial-actions label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--ink);
-  font: 13px/1.2 var(--ui);
-  cursor: pointer;
-}
-
-.td-tutorial-actions input {
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--lime);
 }
 
 .td-tutorial-actions button {
@@ -3170,11 +3151,6 @@ html, body { background: #120e10; }
   padding: 8px var(--overlay-gutter) 11px;
   border-top: 1px solid var(--overlay-line);
 }
-.td-tutorial-actions label {
-  color: var(--overlay-copy);
-  font: 600 14px/1.25 var(--ui);
-}
-.td-tutorial-actions input { accent-color: var(--overlay-red); }
 .td-tutorial-actions button { flex: 0 0 auto; }
 
 .td-score-dialog {
@@ -16901,7 +16877,6 @@ function updateKowanRealRoad(run, input, dt = FIXED_STEP) {
 
 
 const tutorial = (() => {
-  const seenKey = "thumb-drift-how-to-play-seen";
   let callbacks;
   let coach;
   let glyph;
@@ -16913,23 +16888,7 @@ const tutorial = (() => {
   let dialog;
   let heading;
   let tip;
-  let checkbox;
-  let opener;
   let active = false;
-  let pendingStart = false;
-  let seen = false;
-
-  function hasSeen() {
-    if (seen) return true;
-    try { return sessionStorage.getItem(seenKey) === "yes"; }
-    catch { return false; }
-  }
-
-  function markSeen() {
-    seen = true;
-    try { sessionStorage.setItem(seenKey,"yes"); }
-    catch {} // Keep the lesson dismissed in this tab if storage is blocked.
-  }
 
   function renderStep(lesson) {
     if (coach.dataset.step !== lesson.phase) coach.dataset.step = lesson.phase;
@@ -16955,44 +16914,36 @@ const tutorial = (() => {
     return true;
   }
 
-  function start(autoStart, source) {
-    if (active || dialog.open) return true;
+  function start() {
+    if (active || dialog.open) return;
     active = true;
-    pendingStart = autoStart;
-    opener = source;
-    return resetPractice();
+    resetPractice();
   }
 
   function showResults(skipped) {
     if (!active) return;
     active = false;
     setPlaying(false);
-    markSeen();
     callbacks.pauseForResults();
     heading.textContent = skipped ? "Lesson skipped" : "Opening Bends complete";
     tip.textContent = touchPrimary.matches
       ? "For more angle, slide up while holding a drift. Slide down to ease back."
       : "For more angle, hold Shift while steering. Let go of Shift to ease back.";
     tip.hidden = skipped;
-    checkbox.checked = settings.skipTutorial;
     dialog.showModal();
     heading.focus({preventScroll:true});
   }
 
   function cancel() {
     active = false;
-    pendingStart = false;
-    opener = null;
     setPlaying(false);
     if (dialog?.open) dialog.close();
   }
 
-  function exit(continueRun) {
-    const autoStart = continueRun && pendingStart;
-    const source = opener;
+  function exit(event) {
+    event.preventDefault();
     cancel();
-    callbacks.continueFromTutorial(autoStart);
-    if (!autoStart && source?.getClientRects().length) source.focus({preventScroll:true});
+    callbacks.continueFromTutorial();
   }
 
   function step(run,input,dt) {
@@ -17046,39 +16997,24 @@ const tutorial = (() => {
       </header>
       <p class="td-tutorial-tip"></p>
       <form class="td-tutorial-actions">
-        <label><input type="checkbox" name="skipTutorial"> Don’t show automatically again</label>
         <button type="submit">Continue <span aria-hidden="true">↗</span></button>
       </form>`;
     heading = dialog.querySelector("h2");
     tip = dialog.querySelector(".td-tutorial-tip");
-    checkbox = dialog.querySelector("input");
-    dialog.querySelector("form").addEventListener("submit", event=>{
-      event.preventDefault();
-      settings.skipTutorial = checkbox.checked;
-      saveSettings();
-      exit(true);
-    });
-    dialog.addEventListener("cancel", event=>{
-      event.preventDefault();
-      exit(false);
-    });
-    open.addEventListener("click",()=>start(false,open));
+    dialog.querySelector("form").addEventListener("submit",exit);
+    dialog.addEventListener("cancel",exit);
+    open.addEventListener("click",start);
     document.body.append(dialog);
   }
 
   return {
     init, step, setPlaying, cancel,
-    restart:()=>active && resetPractice(),
-    maybeShow:source=>active || dialog.open || (!settings.skipTutorial && !hasSeen() && start(true,source))
+    restart:()=>active && resetPractice()
   };
 })();
 
 function initTutorial(handlers) {
   tutorial.init(handlers);
-}
-
-function maybeShowTutorial(source) {
-  return tutorial.maybeShow(source);
 }
 
 function stepTutorial(run,input,dt) {
@@ -17156,7 +17092,6 @@ function loadSettings() {
     best: saved && Number.isSafeInteger(saved.best) && saved.best > 0 ? saved.best : null,
     car: Number.isInteger(value.car) && value.car >= 0 && value.car < garages.length ? value.car : 0,
     sound: value.sound !== false,
-    skipTutorial: value.skipTutorial === true,
     displayQuality: Object.hasOwn(performanceNotes,value.displayQuality) ? value.displayQuality : "sharp"
   };
   for (const [name,fallback] of Object.entries(rangeDefaults)) {
@@ -17347,7 +17282,6 @@ function launchHUD(count) {
 
 function startRun() {
   if (!graphics || gl.isContextLost()) return;
-  if (mode === "menu" && maybeShowTutorial(id("start"))) return;
   syncRaceProgress(raceProgress,true);
   if (settings.sound) activateAudio();
   clearInput();
@@ -17400,14 +17334,9 @@ function pauseTutorialForResults() {
   setMode("tutorial-complete");
 }
 
-function continueFromTutorial(autoStart) {
-  if (autoStart) {
-    setMode("menu");
-    startRun();
-  } else {
-    goToMenu();
-    id("tutorialOpen").focus({preventScroll:true});
-  }
+function continueFromTutorial() {
+  goToMenu();
+  id("tutorialOpen").focus({preventScroll:true});
 }
 
 function pauseRun() {
