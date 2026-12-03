@@ -7050,8 +7050,8 @@ function stepPracticeRun(run,input,dt) {
 const skyPasses = new WeakMap();
 const skyFlockOffsets = [[0,0,0],[-4.2,-.55,-2.4],[-9.1,.55,-6.6],[-6.3,1.2,4.3],[-12.2,.8,6.2]];
 const skySchedules = {
-  jet:{first:.85,duration:5.1,depth:168,altitude:35,interval:46,spread:18},
-  birds:{first:6.5,duration:5.5,depth:86,altitude:23,interval:25,spread:12}
+  jet:{first:.85,duration:6.1,depth:177,altitude:35,crossSpeed:70,forwardSpeed:42,interval:46,spread:18},
+  birds:{first:6.0,duration:7.4,depth:101,altitude:25,crossSpeed:22,forwardSpeed:14,interval:25,spread:12}
 };
 let skyModels;
 
@@ -7106,9 +7106,9 @@ function updateSkyPass(pass,schedule,kind,run,eye,cam) {
   pass.start = run.time;
   pass.next = run.time+schedule.interval+variation*schedule.spread;
   pass.origin = {x:eye[0],z:eye[2],...cam};
-  pass.advance = run.speed+4;
-  pass.span = schedule.depth*2.66;
-  const heading = Math.atan2(pass.direction*pass.span/schedule.duration,pass.advance);
+  // A faster car needs an earlier sighting. The aircraft itself keeps its own speed.
+  pass.depth = schedule.depth+Math.max(0,run.speed-schedule.forwardSpeed)*schedule.duration*.5;
+  const heading = Math.atan2(pass.direction*schedule.crossSpeed,schedule.forwardSpeed);
   pass.c = Math.cos(heading)*cam.c-Math.sin(heading)*cam.s;
   pass.s = Math.sin(heading)*cam.c+Math.cos(heading)*cam.s;
   pass.count++;
@@ -7129,9 +7129,9 @@ function drawAmbientSky(run,eye,cam,u) {
 
   gl.uniform2f(u.uFogRange,65,365);
   function drawPass(kind,age,mesh,x=0,y=0,z=0) {
-    const pass = passes[kind], {duration,depth,altitude} = schedules[kind];
-    const sweep = (age/duration-.5)*pass.span;
-    const advance = depth+pass.advance*age;
+    const pass = passes[kind], {duration,altitude,crossSpeed,forwardSpeed} = schedules[kind];
+    const sweep = (age-duration*.5)*crossSpeed;
+    const advance = pass.depth+forwardSpeed*age;
     const [xx,yy,zz] = point(pass.origin,pass.direction*(sweep+x),altitude+y,advance+z);
     gl.uniform3f(u.uObject,xx-eye[0],yy,zz-eye[2]);
     gl.uniform2f(u.uTurn,pass.c,pass.s);
@@ -7142,9 +7142,11 @@ function drawAmbientSky(run,eye,cam,u) {
   if (birdsAge >= 0) {
     for (let i=0; i<4; i++) {
       const [x,y,z] = skyFlockOffsets[i];
-      const phase = birdsAge*(9.2+i*.55)+i*2.1;
-      const flap = Math.round(3+Math.sin(phase)*3);
-      drawPass("birds",birdsAge,skyModels.birds[flap],x,y+Math.sin(phase*.40)*.55,z);
+      const phase = birdsAge*(6.7+i*.34)+i*2.1;
+      const stroke = (birdsAge*.36+i*.14)%1;
+      const glide = smooth(0,.13,stroke)*(1-smooth(.57,.91,stroke));
+      const flap = Math.round(3+Math.sin(phase)*3*glide);
+      drawPass("birds",birdsAge,skyModels.birds[flap],x,y+Math.sin(phase*.40)*.34,z);
     }
   }
   gl.uniform2f(u.uFogRange,30,264);
@@ -7395,6 +7397,9 @@ const districtEvents = {
 
 
 const eventStations = [92,224];
+const districtEventClocks = new WeakMap();
+const eventLookahead = 116;
+const eventLookbehind = 32;
 let districtEventBuffer;
 
 function eventAtStation(section,slot,seed) {
@@ -7426,6 +7431,24 @@ function eventBlock(mesh,frame,x0,x1,y0,y1,z0,z1,color,tile=MAT.paint,emit=0) {
   block(mesh,eventFrame(frame,0,z0),eventFrame(frame,0,z1),x0,x1,y0,y1,color,tile,{emit});
 }
 
+// Short scenery paths ease to their bounds and never jump back across the view.
+function eventTravel(seconds,speed,length) {
+  return length*Math.tanh(seconds*speed/length);
+}
+
+function districtEventAge(run,event) {
+  let starts = districtEventClocks.get(run);
+  if (!starts) {
+    starts = new Map();
+    districtEventClocks.set(run,starts);
+  }
+  const started = starts.get(event.distance);
+  if (started !== undefined) return Math.max(0,run.time-started);
+  for (const station of starts.keys()) if (station<run.distance-eventLookbehind) starts.delete(station);
+  starts.set(event.distance,run.time);
+  return 0;
+}
+
 function eventShell(mesh,f,rings,color,pitch=0,tile=MAT.enamel) {
   const p = ([z,radius,height,y],i) => {
     const angle = i*Math.PI/3;
@@ -7441,54 +7464,56 @@ function eventShell(mesh,f,rings,color,pitch=0,tile=MAT.enamel) {
 }
 
 const seaAnimals = {
-  dolphin:{length:2.7,width:.45,height:.44,leap:2.5,fin:1.05,count:3},
-  whale:{length:6.6,width:.99,height:.84,leap:1.25,fin:.80,count:1},
-  seal:{length:1.35,width:.42,height:.38,leap:1.0,fin:.27,count:2},
-  ray:{length:1.55,width:.34,height:.14,leap:1.65,fin:.18,count:2},
-  shark:{length:3.35,width:.60,height:.42,leap:.41,fin:1.02,count:1}
+  dolphin:{length:2.7,width:.45,height:.44,leap:2.5,fin:1.05,count:3,rate:1.90,speed:2.5},
+  whale:{length:6.6,width:.99,height:.84,leap:1.25,fin:.80,count:1,rate:.64,speed:1.2},
+  seal:{length:1.35,width:.42,height:.38,leap:1.0,fin:.27,count:2,rate:1.55,speed:1.4},
+  ray:{length:1.55,width:.34,height:.14,leap:1.65,fin:.18,count:2,rate:1.43,speed:1.6},
+  shark:{length:3.35,width:.60,height:.42,leap:.41,fin:1.02,count:1,rate:.91,speed:1.8}
 };
 const waterCraft = {
-  boat:{length:6,width:1.20,cabin:.70}, ferry:{length:12,width:2.25,cabin:1.63},
-  tug:{length:7,width:1.82,cabin:1.55}, sail:{length:6.6,width:1.28,cabin:0},
-  kayak:{length:4.1,width:.51,cabin:0}, buoy:{length:1.4,width:.63,cabin:0}
+  boat:{length:6,width:1.20,cabin:.70,speed:2.3}, ferry:{length:12,width:2.25,cabin:1.63,speed:2.8},
+  tug:{length:7,width:1.82,cabin:1.55,speed:1.7}, sail:{length:6.6,width:1.28,cabin:0,speed:1.5},
+  kayak:{length:4.1,width:.51,cabin:0,speed:1.0}, buoy:{length:1.4,width:.63,cabin:0,speed:0}
 };
 
 function wake(mesh,f,time,length) {
   for (let i=0;i<6;i++) {
-    const x = (i%2 ? 1 : -1)*(.55+Math.floor(i/2)*.60), z = -length*.34-i*.72-(time%1)*.38;
+    const x = (i%2 ? 1 : -1)*(.55+Math.floor(i/2)*.60), z = -length*.34-i*.72+Math.sin(time*1.38+i)*.22;
     const a = point(f,x-.13,-.115,z), b = point(f,x+.48,-.115,z-.52), c = point(f,x+.16,-.115,z-1.27);
     face(mesh,[a,b,c],i%2 ? "#8ba7a9" : "#819398",MAT.enamel);
   }
 }
 
-function seaLife(mesh,frame,type,color,time,pulse,side) {
+function seaLife(mesh,frame,type,color,time,side) {
   if (type==="kraken") {
     const center = eventFrame(frame,side*11.8,0,side*.17);
-    const height = 4.1*pulse;
+    const rise = smooth(-.45,1.35,time)*(1-smooth(2.9,6.1,time));
+    const height = 4.1*rise;
     eventShell(mesh,center,[[-2,.11,.08,-.3],[-.7,1.2,height*.36,.16],[1.25,1.1,height*.32,.22],[2.2,.07,.06,-.22]],color);
     for (let i=0;i<6;i++) {
       // Several staggered silhouettes curl up and sink again.
       const f = eventFrame(center,(i-2.5)*1.06,(i%2)*1.7,i*.85);
       const reach = height*(.65+(i%3)*.24);
-      const bend = Math.sin(time*3+i)*.68;
+      const bend = Math.sin(time*1.34+i)*.53;
       eventShell(mesh,f,[[-2,.42,.25,-.40],[-.48,.38,.28,reach*.64],[.42+bend,.26,.20,reach],
         [1.12+bend,.14,.13,reach*.92],[1.72+bend,.055,.055,reach*.76]],color);
       wake(mesh,f,time,3.6);
     }
-    if (pulse>.25) for (const x of [-.60,.48]) {
+    if (rise>.25) for (const x of [-.60,.48]) {
       cross(mesh,eventFrame(center,0,-1.09),x-.12,x+.12,height*.29,height*.29+.15,"#d8bf83",MAT.enamel,{emit:.28});
     }
     return;
   }
   const animal = seaAnimals[type];
-  const {width,height,length,count} = animal;
+  const {width,height,length,count,rate,speed} = animal;
   for (let i=0;i<count;i++) {
-    const wave = Math.sin(time*4.4-i*1.45);
-    const life = (type==="whale" ? 1 : Math.max(.10,wave))*pulse;
+    const phase = time*rate+.83-i*.89;
+    const wave = Math.sin(phase);
+    const life = type==="whale" ? smooth(-.6,1.75,time)*(1-smooth(3.3,6.7,time)) : smooth(-.08,1,wave);
     const lift = animal.leap*life-.24;
-    const dir = Math.cos(time*4.4-i*1.45)*life*(type==="whale" ? .10 : .42);
+    const dir = Math.cos(phase)*life*(type==="whale" ? .10 : .38);
     const angle = type==="whale" ? side*.84 : type==="ray" ? .42 : side*.20;
-    const f = eventFrame(frame,side*(10+i*1.6),i*4.1,angle);
+    const f = eventFrame(frame,side*(10+i*1.6),i*4.1-2.25+eventTravel(time,speed,11),angle);
     eventShell(mesh,f,[[-length*.60,.056,.055,lift],[-length*.20,width*.85,height*.84,lift],
       [length*.22,width,height,lift],[length*.52,width*.50,height*.62,lift],[length*.63,.07,.07,lift]],color,dir);
     face(mesh,[point(f,0,lift+height, .21),point(f,0,lift+height+animal.fin,-.45),point(f,0,lift+height*.39,-1.06)],color);
@@ -7499,20 +7524,22 @@ function seaLife(mesh,frame,type,color,time,pulse,side) {
     }
     if (type==="whale") {
       for (let j=0;j<7;j++) {
-        const step=(time*1.25+j*.19)%1;
-        if (step>pulse) continue;
-        const y=lift+.68+Math.sin(step*Math.PI)*3.3;
-        face(mesh,[point(f,j*.13-.39,y,.91),point(f,j*.13-.47,y-.62,.98),point(f,j*.16-.32,y+.20,1.02)],"#bcc9c3");
+        const step=(time-.50-j*.095)/1.12;
+        if (step<=0 || step>=1) continue;
+        const size=Math.sin(Math.PI*step);
+        const y=lift+.68+Math.sin(step*Math.PI*.72)*3.1;
+        face(mesh,[point(f,j*.13-.39,y,.91),point(f,j*.13-.39-size*.11,y-size*.53,.98),
+          point(f,j*.13-.39+size*.12,y+size*.15,1.02)],"#bcc9c3");
       }
     }
     wake(mesh,f,time,length);
   }
 }
 
-function vesselEvent(mesh,frame,type,color,time,pulse,side) {
-  const {width,length,cabin} = waterCraft[type];
-  const f = eventFrame(frame,side*14,(time%5-2.5)*2*pulse,side*.20);
-  const y = -.06+Math.sin(time*2.6)*.09;
+function vesselEvent(mesh,frame,type,color,time,side) {
+  const {width,length,cabin,speed} = waterCraft[type];
+  const f = eventFrame(frame,side*14,speed ? -3.75+eventTravel(time,speed,18) : 0,side*.20);
+  const y = -.06+Math.sin(time*1.38)*.09;
   eventShell(mesh,f,[[-length*.49,width*.63,.29,y],[-length*.32,width,.49,y],
     [length*.26,width,.49,y],[length*.50,.09,.23,y+.13]],color,0,MAT.steel);
   if (cabin) {
@@ -7528,24 +7555,26 @@ function vesselEvent(mesh,frame,type,color,time,pulse,side) {
     face(mesh,[point(f,0,3.39,.16),point(f,-.29,.58,.22),point(f,-.45,.59,1.93)],"#ccc2b7",MAT.enamel);
   } else if (type==="kayak" || type==="buoy") {
     eventBlock(mesh,f,-.19,.19,.2,type==="buoy" ? 1.36 : .81,-.28,.28,color,MAT.enamel,.28);
-    const wing = Math.sin(time*4)*.54;
+    const wing = Math.sin(time*(type==="kayak" ? 3.24 : 1.47))*.54;
     face(mesh,[point(f,-.86,.73-wing,0),point(f,.87,.73+wing,.05),point(f,.86,.83+wing,.10),point(f,-.86,.82-wing,.04)],
       type==="buoy" ? "#e0cc9c" : "#8b7765");
   }
-  wake(mesh,f,time,length);
+  if (speed) wake(mesh,f,time,length);
 }
 
-function roadsideAnimal(mesh,frame,type,color,time,pulse,side) {
+function roadsideAnimal(mesh,frame,type,color,time,side) {
   const tall = type==="deer";
   const small = type==="cat" || type==="raccoon";
   const spacing = tall ? 1.30 : small ? .66 : .96;
   const height = tall ? 2.15 : .81;
-  const f = eventFrame(frame,side*(9.2+pulse*3),Math.sin(time*1.3)*5,side*.77);
-  const base = 3.05+Math.sin(time*7)*.07;
+  const speed = tall ? 1.8 : small ? .88 : 1.35;
+  const f = eventFrame(frame,side*(10.45+Math.sin(time*.74)*.24),-2+eventTravel(time,speed,7),side*.25);
+  const stridePhase = time*(tall ? 5.15 : 5.8);
+  const base = 3.05+Math.sin(stridePhase*2)*.042;
   eventShell(mesh,f,[[-spacing,.11,.07,base+.56*height],[-spacing*.57,.26,.23,base+.67*height],
     [spacing*.57,.24,.23,base+.66*height],[spacing,.07,.062,base+.85*height]],color);
   for(const s of [-1,1]) for (const z of [-spacing*.53,spacing*.51]) {
-    const stride = Math.sin(time*8+s+z)*spacing*.18;
+    const stride = Math.sin(stridePhase+(s*z>0 ? Math.PI : 0))*spacing*.20;
     face(mesh,[point(f,s*.17,base+height*.58,z),point(f,s*.15,base,z+stride),point(f,s*.26,base,z+stride+.11)],color);
   }
   face(mesh,[point(f,0,base+height*.84,spacing*.75),point(f,0,base+height*1.09,spacing),
@@ -7556,50 +7585,55 @@ function roadsideAnimal(mesh,frame,type,color,time,pulse,side) {
     point(f,0,base+height*.43,-spacing*1.55)],color);
 }
 
-function flyPast(mesh,frame,type,color,time,pulse,side,tunnel) {
-  const x = tunnel ? 8.5+Math.sin(time*1.48)*.69 : 11+Math.sin(time*1.48)*3.4*pulse;
-  const f = eventFrame(frame,side*x,Math.sin(time*.8)*7,side*.64);
-  const y = (tunnel ? 2.68 : 10.1)+Math.sin(time*2.6)*.72;
+function flyPast(mesh,frame,type,color,time,side,tunnel) {
+  const tethered = type==="kite" || type==="balloons";
+  const speed = tethered ? .72 : tunnel ? 1.2 : type==="birds" ? 4.25 : 3.6;
+  const x = tunnel ? 8.5+Math.sin(time*.9)*.34 : 10.9+Math.sin(time*.61)*1.10;
+  const f = eventFrame(frame,side*x,-2+eventTravel(time,speed,tethered || tunnel ? 5 : 13),side*.34);
+  const y = (tunnel ? 2.68 : 10.1)+Math.sin(time*.94)*.33;
   if (type==="birds") {
     for(let i=0;i<5;i++) {
       const offset = (i-2)*.91;
       const b = eventFrame(f,offset,Math.abs(offset)*1.55);
-      for(const s of [-1,1]) face(mesh,[point(b,0,y,.25),point(b,s*.55,y+.28*Math.sin(time*10+i),-.02),
-        point(b,s*1.05,y+.49*Math.sin(time*10+i),-.50),point(b,0,y-.10,-.27)],color,MAT.solid);
+      const wing = Math.sin(time*(6.1+i*.13)+i*.46)*(.66+Math.sin(time*1.32+i)*.31);
+      for(const s of [-1,1]) face(mesh,[point(b,0,y,.25),point(b,s*.55,y+.28*wing,-.02),
+        point(b,s*1.05,y+.49*wing,-.50),point(b,0,y-.10,-.27)],color,MAT.solid);
     }
   } else if (type==="kite" || type==="balloons") {
     for(let i=0;i<(type==="kite" ? 2 : 5);i++) {
       const b = eventFrame(f,(i-1)*.84,Math.sin(i*6)*1.55);
-      const yy=y+Math.sin(i*2+time*3)*.53;
+      const yy=y+Math.sin(i*2+time*1.36)*.29;
       if(type==="kite") cross(mesh,b,-.82,.86,yy-.39,yy+.37,color,MAT.enamel,{emit:.14});
       else eventShell(mesh,b,[[-.42,.12,.11,yy],[0,.53,.63,yy],[.42,.12,.11,yy]],i%2 ? color : "#e6b581");
-      face(mesh,[point(b,0,yy-.36,0),point(b,.09+Math.sin(time*2+i)*.34,yy-1.86,.10),point(b,.14,yy-.36,0)],"#bfa69f");
+      face(mesh,[point(b,0,yy-.36,0),point(b,.09+Math.sin(time*1.21+i)*.24,yy-1.86,.10),point(b,.14,yy-.36,0)],"#bfa69f");
     }
   } else {
     const heli = type==="helicopter";
     const size = heli ? 1.25 : .38;
     eventShell(mesh,f,[[-size*2,.15,.12,y],[-size,size*.64,size*.42,y],[size,size*.56,size*.38,y],[size*1.5,.11,.083,y]],color);
     for(const s of [-1,1]) {
-      const rotor = eventFrame(f,s*(heli ? 0 : .72),0,time*19+s);
+      const rotor = eventFrame(f,s*(heli ? 0 : .72),0,time*8.5+s);
       eventBlock(mesh,rotor,-size*1.8,size*1.8,y+.54,y+.62,-.07,.07,"#b0a2a0",MAT.grating);
       eventBlock(mesh,f,s*size-.12,s*size+.12,y-.35,y-.16,-.45,.16,s<0 ? "#f17975" : "#b0deba",MAT.solid,.74);
     }
   }
 }
 
-function serviceEvent(mesh,course,distance,type,color,time,pulse,side,tunnel) {
+function serviceEvent(mesh,course,distance,type,color,time,side,tunnel) {
   const rail = type==="rail";
   const x = tunnel ? 8.0 : rail ? 9.2 : 11.4;
-  const travel = Math.sin(time*.88)*9;
-  const f = eventFrame(frameAt(course,distance+travel),side*x,0);
   if(type==="crane") {
-    const y = tunnel ? 1.33+pulse*.87 : 5.6+4.1*pulse;
+    const f = eventFrame(frameAt(course,distance),side*x,0);
+    const lift = smooth(-.7,5.1,time);
+    const y = tunnel ? 1.33+lift*.87 : 5.6+lift*3.1;
     const beam = tunnel ? 4.37 : 15.50;
     eventBlock(mesh,f,-1.65,1.65,y,y+1.57,-2.85,2.85,color,MAT.steel);
     for (const s of [-1,1]) eventBlock(mesh,f,s*.89-.042,s*.89+.042,y+1.57,beam,-.10,.10,"#8a7b73",MAT.steel);
     eventBlock(mesh,f,-2.12,2.12,beam,beam+.26,-.11,.11,"#b6a277",MAT.steel);
     return;
   }
+  const speed = tunnel ? (rail ? 2.25 : 1.75) : rail ? 6.5 : 3.2;
+  const travel = -3.8+eventTravel(time,speed,tunnel ? 14 : 24);
   for(let i=0;i<(rail ? 3 : 1);i++) {
     const a = eventFrame(frameAt(course,distance+travel-i*12),side*x,0);
     const h = tunnel ? 1.20 : rail ? 3.85 : 2.94;
@@ -7610,78 +7644,85 @@ function serviceEvent(mesh,course,distance,type,color,time,pulse,side,tunnel) {
   }
 }
 
-function facadeEvent(mesh,frame,type,color,time,pulse,side,tunnel) {
+function facadeEvent(mesh,frame,type,color,time,side,tunnel) {
   const x = side*(tunnel ? 5.13 : 7.8);
   const base = tunnel ? 3.16 : 5.35;
   const f = eventFrame(frame,x,0,side*.17);
   for(let i=0;i<7;i++) {
-    const h = Math.sin(time*3.7-i*.67)*.7+.78;
+    const h = smooth(-.51,.50,Math.sin(time*(type==="lights" ? 1.61 : .58)-i*.52+.66));
     if(type==="banner") {
-      const from=eventFrame(f,0,i*.64),to=eventFrame(f,Math.sin(time*4-i*.41)*(tunnel ? .12 : .39),(i+1)*.64);
-      plane(mesh,from,to,0,base-.29,base+1.03,color,MAT.paint,{emit:.21+h*.20});
+      const from=eventFrame(f,Math.sin(time*1.83-i*.41)*(tunnel ? .12 : .34),i*.64);
+      const to=eventFrame(f,Math.sin(time*1.83-(i+1)*.41)*(tunnel ? .12 : .34),(i+1)*.64);
+      plane(mesh,from,to,0,base-.29,base+1.03,color,MAT.paint,{emit:.12+h*.17});
     } else if (type==="windows" || type==="lights") {
-      if (h+pulse<.92) continue;
       const span=type==="lights" ? .53 : .82;
+      const value = .29+h*.67;
+      const options = {lights:[value,value,value,value],emit:.10+h*.64};
       if (tunnel) {
         const a=eventFrame(frame,x,(i-3)*3.3), b=eventFrame(frame,x,(i-3)*3.3+span);
-        plane(mesh,a,b,0,base,base+.46,color,MAT.enamel,{emit:.48+h*.36});
+        plane(mesh,a,b,0,base,base+.46,color,MAT.enamel,options);
       } else {
         cross(mesh,f,(i-3)*.74,(i-3)*.74+span,base,base+(type==="lights" ? .28 : .81),color,
-          type==="lights" ? MAT.solid : MAT.glass,{emit:.45+h*.37});
+          type==="lights" ? MAT.solid : MAT.glass,options);
       }
     }
   }
 }
 
-function processEvent(mesh,frame,type,color,time,pulse,side,tunnel) {
+const processRates = {waterfall:.83,steam:.32,flame:.59,sparks:.74};
+
+function processEvent(mesh,frame,type,color,time,side,tunnel) {
   const water = type==="waterfall", fireworks = type==="fireworks";
   const x = side*(tunnel ? 5.21 : water ? 10 : fireworks ? 26 : 8.5);
-  const base = tunnel ? 4.12 : water ? .22 : fireworks ? 17 : 5.3;
+  const base = tunnel ? (water ? 1.25 : 3.72) : water ? .22 : fireworks ? 17 : 5.3;
+  const rise = water ? .89 : type==="flame" ? .50 : .35;
   for(let i=0;i<(fireworks ? 24 : 13);i++) {
-    const step = (time*(water ? 1.4 : .88)+hash(i*79+1))%1;
+    const step = fireworks ? (time-.18-i*.01)/2.55 : (time*processRates[type]+hash(i*79+1))%1;
+    if (step<=0 || step>=1) continue;
+    // Each particle shrinks out at the end of its path before its next emission.
+    const size = smooth(0,.14,step)*(1-smooth(.71,1,step));
     const angle = i*2.4;
-    const spread = pulse*step*(fireworks ? 5 : 1.7);
-    const tall = type==="steam" ? 6.7 : type==="flame" ? 4.0 : 1.8;
-    const y = base+(water ? (1-step)*3.85 : fireworks ? Math.sin(angle)*spread : step*tall*pulse);
-    const z = Math.cos(angle)*spread+Math.sin(time+i)*.23;
-    const span = type==="steam" ? .28+step*.34 : water ? .33 : .091;
+    const spread = step*(fireworks ? 4.8 : 1.7);
+    const tall = tunnel ? 1.1 : type==="steam" ? 5.2 : type==="flame" ? 3.5 : 1.6;
+    const y = base+(water ? (1-step*step)*(tunnel ? 2.74 : 3.85) :
+      fireworks ? Math.sin(angle)*spread-step*step*2.6 : step*tall);
+    const z = Math.cos(angle)*spread+Math.sin(time*.65+i)*.23;
+    const span = (type==="steam" ? .28+step*.34 : water ? .33 : .12)*size;
     const drift = tunnel ? 0 : Math.sin(angle)*spread*.61;
     const f = eventFrame(frame,x+drift,z);
     if (tunnel) {
-      plane(mesh,f,eventFrame(f,0,.21),-side*.07,y-.11,Math.min(5.05,y+.13),color,MAT.solid,{emit:.55});
+      plane(mesh,f,eventFrame(f,0,.21*size),-side*.07,y-.11*size,y+.13*size,color,MAT.solid,{emit:.55});
     } else {
-      const rise=water ? .89 : type==="flame" ? .50 : .35;
-      face(mesh,[point(f,-span,y,0),point(f,span,y,.12),point(f,span*.29,y+rise,.10)],
+      face(mesh,[point(f,-span,y,0),point(f,span,y,.12*size),point(f,span*.29,y+rise*size,.10*size)],
         i%5===0 && !water ? "#dcc3a3" : color,MAT.solid,{emit:type==="steam" ? .04 : .48});
     }
   }
 }
 
-function drawEventActor(mesh,course,event,time,pulse) {
+function drawEventActor(mesh,course,event,time) {
   const [,type,color]=event.choice;
   const waterSide = event.zone.shore?.side || event.side;
   const tunnel = event.zone.kind==="tunnel";
   const frame = frameAt(course,event.distance);
-  if (seaAnimals[type] || type==="kraken") seaLife(mesh,frame,type,color,time,pulse,waterSide);
-  else if (waterCraft[type]) vesselEvent(mesh,frame,type,color,time,pulse,waterSide);
-  else if (["cat","fox","deer","raccoon"].includes(type)) roadsideAnimal(mesh,frame,type,color,time,pulse,event.side);
-  else if (["birds","drone","helicopter","kite","balloons"].includes(type)) flyPast(mesh,frame,type,color,time,pulse,event.side,tunnel);
-  else if (["rail","truck","crane"].includes(type)) serviceEvent(mesh,course,event.distance,type,color,time,pulse,event.side,tunnel);
-  else if (["windows","lights","banner"].includes(type)) facadeEvent(mesh,frame,type,color,time,pulse,event.side,tunnel);
-  else processEvent(mesh,frame,type,color,time,pulse,waterSide,tunnel);
+  if (seaAnimals[type] || type==="kraken") seaLife(mesh,frame,type,color,time,waterSide);
+  else if (waterCraft[type]) vesselEvent(mesh,frame,type,color,time,waterSide);
+  else if (["cat","fox","deer","raccoon"].includes(type)) roadsideAnimal(mesh,frame,type,color,time,event.side);
+  else if (["birds","drone","helicopter","kite","balloons"].includes(type)) flyPast(mesh,frame,type,color,time,event.side,tunnel);
+  else if (["rail","truck","crane"].includes(type)) serviceEvent(mesh,course,event.distance,type,color,time,event.side,tunnel);
+  else if (["windows","lights","banner"].includes(type)) facadeEvent(mesh,frame,type,color,time,event.side,tunnel);
+  else processEvent(mesh,frame,type,color,time,waterSide,tunnel);
 }
 
 function drawDistrictEvents(run,eye,u) {
-  const start = Math.floor(run.distance/DISTRICT_SIZE);
-  const end = Math.floor((run.distance+116)/DISTRICT_SIZE);
+  const start = Math.floor(Math.max(0,run.distance-eventLookbehind)/DISTRICT_SIZE);
+  const end = Math.floor((run.distance+eventLookahead)/DISTRICT_SIZE);
   const mesh = [];
   for(let section=start;section<=end;section++) for(let slot=0;slot<eventStations.length;slot++) {
     const gap=section*DISTRICT_SIZE+eventStations[slot]-run.distance;
-    if(gap<12 || gap>116) continue;
+    if(gap < -eventLookbehind || gap>eventLookahead) continue;
     const event = eventAtStation(section,slot,run.seed);
     if (!event) continue;
-    const pulse = smooth(116,81,gap)*smooth(12,30,gap);
-    drawEventActor(mesh,run.course,event,run.time+hash(event.key+327)*7,pulse);
+    drawEventActor(mesh,run.course,event,districtEventAge(run,event));
   }
   if (!mesh.length) return;
   if (!districtEventBuffer) districtEventBuffer=bufferFor([],gl.DYNAMIC_DRAW);
@@ -7741,6 +7782,11 @@ function roofed(d,seed=0) {
     (station >= 640 && station <= 691) || (d > 960 && station >= 28 && station <= 68);
 }
 
+function streetLampSide(d,seed) {
+  if (d%24!==4 || roofed(d,seed)) return 0;
+  return d%48===4 ? 1 : -1;
+}
+
 function tileRoad(mesh, course, d, a, b, zone, seed) {
   const wet = wetAt(course,d + 2);
   const inside = roofed(d + 2,seed);
@@ -7788,7 +7834,7 @@ function tileRoad(mesh, course, d, a, b, zone, seed) {
       }
       block(mesh,a,b,side*5.18,side*5.62,.01,.78,"#657e8c",MAT.concrete);
       block(mesh,a,b,side*5.24,side*5.57,.76,.911,parapet,MAT.steel);
-      if (d%8===4) {
+      if (d%8===4 && streetLampSide(d,seed)!==side) {
         const beamEnd=frameAt(course,d+.245);
         block(mesh,a,beamEnd,side*5.23,side*5.55,.07,1.18,"#525f6b",MAT.steel);
         cross(mesh,a,side*5.27,side*5.59,.93,1.16,zone.lamp,MAT.enamel,{emit:.51});
@@ -7881,11 +7927,19 @@ function districtSign(mesh,course,d,a,zone) {
 }
 
 function lampsAndSigns(mesh,course,d,a,zone,seed) {
-  if (d % 24 === 4 && !roofed(d,seed)) {
-    const side = d % 48 === 4 ? 1 : -1;
+  const side = streetLampSide(d,seed);
+  if (side) {
+    const shore = zone.shore?.side===side && !roofed(d+2,seed);
+    let foot = 3.72;
+    if (shore) {
+      const front = frameAt(course,d-.25), back = frameAt(course,d+.42);
+      block(mesh,front,back,side*5.36,side*5.94,-.19,.92,"#687783",MAT.concrete);
+      block(mesh,frameAt(course,d-.094),frameAt(course,d+.25),side*5.45,side*5.79,.89,1.07,"#525d69",MAT.steel);
+      foot = 1.06;
+    }
     const b = frameAt(course,d+.17);
     const flood = wetAt(course,d);
-    block(mesh,a,b,side*5.53,side*5.71,3.72,6.82,"#65677a",MAT.steel);
+    block(mesh,a,b,side*5.53,side*5.71,foot,6.82,"#65677a",MAT.steel);
     block(mesh,a,frameAt(course,d+.37),side*4.86,side*5.70,6.75,6.95,"#707181",MAT.steel);
     const light = flood ? "#a0f6f0" : zone.lamp;
     ground(mesh,a,frameAt(course,d+.38),side*4.86,side*5.35,6.728,light,MAT.solid,{emit:1});
