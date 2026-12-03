@@ -344,7 +344,9 @@ h1 { font-size: clamp(36px, 5vw, 68px); margin-block: 18px 19px; }
 }
 
 @media (max-height: 340px) and (orientation: landscape) {
-  .menu-body h1 { margin-block: 2px; }
+  .menu-body h1 { width: min(100%, 60vh); margin-block: 0; }
+  .menu-body .garage { margin-bottom: 3px; }
+  .menu-body .car-specs { margin-bottom: 2px; }
   .start-meta { margin-top: 1px; }
   .start-meta button { min-height: 18px; }
 }
