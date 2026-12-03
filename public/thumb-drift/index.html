@@ -3690,6 +3690,11 @@ const treadOutline = [
   [-2.15,.37],[-1.70,.012],[1.66,.012],[2.17,.39],
   [2.06,.68],[1.55,.82],[-1.62,.82],[-2.10,.65]
 ];
+const treadSegmentLengths = treadOutline.map(([z,y],i)=>{
+  const [nextZ,nextY] = treadOutline[(i+1)%treadOutline.length];
+  return Math.hypot(nextZ-z,nextY-y);
+});
+const treadLoopLength = treadSegmentLengths.reduce((sum,length)=>sum+length,0);
 
 function buildTreadKing(g) {
   const mesh = [];
@@ -3697,23 +3702,22 @@ function buildTreadKing(g) {
   const tail = localFrame(-2.08);
   block(mesh,tail,nose,-.80,.80,.28,.77,g.sill,MAT.steel);
   block(mesh,localFrame(-1.70),localFrame(1.64),-.98,.98,.72,1.03,g.body,MAT.enamel);
+  let distance = 0;
   for (let i=0;i<treadOutline.length;i++) {
     const [z1,y1] = treadOutline[i];
     const [z2,y2] = treadOutline[(i+1)%treadOutline.length];
-    const length = Math.hypot(z2-z1,y2-y1);
-    const repeats = Math.ceil(length/.23);
-    const offsetY = -.005*(z2-z1)/length;
-    const offsetZ = .005*(y2-y1)/length;
+    const from = distance/treadLoopLength;
+    distance += treadSegmentLengths[i];
+    const to = distance/treadLoopLength;
     for (const side of [-1,1]) {
-      face(mesh,[[side*.62,y1,z1],[side*1.032,y1,z1],[side*1.032,y2,z2],[side*.62,y2,z2]],"#302e35",MAT.tire);
+      const inner = side*.62, outer = side*1.038;
+      face(mesh,[[inner,y1,z1],[outer,y1,z1],[outer,y2,z2],[inner,y2,z2]],"#867970",MAT.treadShoe,
+        {uv:[[from,0],[from,1],[to,1],[to,0]]});
       face(mesh,[[side*1.034,.453,0],[side*1.034,y1,z1],[side*1.034,y2,z2]],"#35333c",MAT.steel);
-      face(mesh,[[side*.62,.453,0],[side*.62,y1,z1],[side*.62,y2,z2]],"#302e35",MAT.tire);
-      const cleat = (x,t) => [side*x,mix(y1,y2,t)+offsetY,mix(z1,z2,t)+offsetZ];
-      for (let j=0;j<repeats;j++) {
-        const start = j/repeats;
-        const end = (j+.29)/repeats;
-        face(mesh,[cleat(.69,start),cleat(1.032,start),cleat(1.032,end),cleat(.69,end)],"#716755",MAT.steel);
-      }
+      face(mesh,[[inner,.453,0],[inner,y1,z1],[inner,y2,z2]],"#302e35",MAT.tire);
+      const lip = (y,z) => [outer,mix(y,.453,.23),z*.953];
+      face(mesh,[[outer,y1,z1],[outer,y2,z2],lip(y2,z2),lip(y1,z1)],"#766b66",MAT.treadShoe,
+        {uv:[[from,1],[to,1],[to,1.29],[from,1.29]]});
     }
   }
   face(mesh,[[-.97,1.03,1.64],[.97,1.03,1.64],[.81,.73,2.10],[-.81,.73,2.10]],g.top,MAT.enamel,{lights:[1.12,1.09,.79,.78]});
@@ -3790,7 +3794,7 @@ const requestedRoster = [
     glass:"#3b4856",stripe:"#f1cb83",handling:{speed:5.25,response:1.15,rain:1.17,weight:1.24,power:1.025},build:buildIronwood440},
   {name:"Tread King",unlockDistance:750,body:"#8b9256",top:"#b5b47a",shade:"#5c6546",sill:"#343831",
     glass:"#3e4840",stripe:"#e4bd58",handling:{speed:-3.85,response:1.11,rain:.80,weight:1.32,power:.995},
-    build:buildTreadKing,buildTurret:buildTreadTurret}
+    build:buildTreadKing,buildTurret:buildTreadTurret,treadLength:treadLoopLength}
 ];
 
 if (typeof module !== "undefined") module.exports = requestedRoster;
@@ -5746,7 +5750,7 @@ const MAT = {
   tire: 9, enamel: 10, windows: 11, poster: 14, paint: 15, brick: 16,
   port: 17, water: 18, freight: 19, start: 21, plateA: 22, plateB: 23, signal: 24,
   patrol:25, cargo:26, market:27, tunnel:28, quay:29, cascade:30, ocean:31,
-  glazedTile:82, rivetedPlate:83, roughStone:84, formwork:85, soundPanels:86, carCoat:87, rimCoat:88
+  glazedTile:82, rivetedPlate:83, roughStone:84, formwork:85, soundPanels:86, carCoat:87, rimCoat:88, treadShoe:89
 };
 let graphics = null;
 let width = 0;
@@ -5959,6 +5963,7 @@ uniform mediump vec2 uTurn;
 uniform vec4 uBodyCoat;
 uniform vec4 uRimCoat;
 uniform float uPaintSeam;
+uniform float uTreadPhase;
 varying vec2 vUV;
 varying vec3 vAffine;
 varying vec4 vColor;
@@ -6006,6 +6011,20 @@ vec3 garageFinish(vec3 base,vec4 finish,vec3 normal,float accentZone,bool wheel)
   return mix(mix(base,accent,cycle),spectrum*shade,.28*sin(3.141593*cycle));
 }
 
+vec3 movingTread(vec2 uv) {
+  float loop = fract(uv.x+uTreadPhase)*36.0;
+  float shoe = floor(loop);
+  float pad = fract(loop);
+  float plate = smoothstep(.045,.18,pad)*(1.0-smoothstep(.87,.98,pad));
+  float rib = smoothstep(.24,.32,pad)*(1.0-smoothstep(.60,.72,pad));
+  float edge = smoothstep(.74,1.05,uv.y);
+  // Uneven groups of worn shoes make motion readable at a distance.
+  float wear = (1.0-smoothstep(.45,2.45,abs(shoe-5.0))) +
+    .67*(1.0-smoothstep(.0,2.2,abs(shoe-22.0)));
+  float treadLight = .23 + plate*(.23+.10*edge) + rib*(.14+.19*wear);
+  return vec3(treadLight) + plate*wear*vec3(.22,.15,.07);
+}
+
 void main() {
   float tile = floor(vMaterial.x + .5);
   vec2 uv = mix(vUV, vAffine.xy / vAffine.z, .48);
@@ -6020,6 +6039,8 @@ void main() {
     paint = texture2D(uStreetGraffiti,vUV);
   } else if (billboard) {
     paint = texture2D(uBillboards,vUV);
+  } else if (tile == ${MAT.treadShoe.toFixed(1)}) {
+    paint = vec4(movingTread(vUV),1.0);
   } else {
     if (abs(tile - ${MAT.cascade.toFixed(1)}) < .5) uv.y -= uTime * .625 * uSceneryMotion;
     float atlasTile = coated ? ${MAT.enamel.toFixed(1)} : ocean ? ${MAT.wet.toFixed(1)} : tile;
@@ -6110,7 +6131,7 @@ function initGraphics() {
   if (!gl) return null;
   try {
     const scene = program(sceneVertex, sceneFragment, ["aPosition", "aUV", "aColor", "aMaterial"],
-      ["uEye","uHeading","uScale","uCenter","uPixels","uJitter","uObject","uTurn","uGrade","uWheelAxles[0]","uAtlas","uBillboards","uStreetGraffiti","uCar","uCarTurn","uFog","uFogRange","uTime","uSceneryMotion","uBodyCoat","uRimCoat","uPaintSeam"]);
+      ["uEye","uHeading","uScale","uCenter","uPixels","uJitter","uObject","uTurn","uGrade","uWheelAxles[0]","uAtlas","uBillboards","uStreetGraffiti","uCar","uCarTurn","uFog","uFogRange","uTime","uSceneryMotion","uBodyCoat","uRimCoat","uPaintSeam","uTreadPhase"]);
     const sky = program(skyVertex, skyFragment, ["aPoint"], ["uHorizon", "uWeather"]);
     const skyBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
@@ -6215,6 +6236,7 @@ function drawRollingModel(model,travel,uniforms) {
     gl.uniform1f(uniforms.uPaintSeam,model.paintSeam);
   }
   if (model.rimFinish) gl.uniform4fv(uniforms.uRimCoat,model.rimFinish);
+  if (model.treadLength) gl.uniform1f(uniforms.uTreadPhase,(travel%model.treadLength)/model.treadLength);
   const moving=setRollingWheelPose(model,travel,uniforms);
   useMesh(model);
   gl.drawArrays(gl.TRIANGLES,0,model.count);
@@ -11614,6 +11636,7 @@ function buildCoupeBody(index, selected) {
   if (color.build) {
     const model = garageBodyBuffer(color.build(color),color);
     if (color.buildTurret) model.turret = garageBodyBuffer(color.buildTurret(color),color);
+    if (color.treadLength) model.treadLength = color.treadLength;
     return model;
   }
   if (color.pickup) return buildCivilianBody("pickup",color);
