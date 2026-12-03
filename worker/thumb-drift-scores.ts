@@ -12,7 +12,8 @@ const SCORE_STORAGE_COLUMNS = [
   "id", "name", "car", "score", "distance", "scrapes", "kisses", "near_misses", "angle_points",
   "drift_seconds", "wet_drift_seconds", "freight_passes", "patrol_clears", "played_seconds", "reason", "created_at",
 ];
-const SCORE_COLUMNS = `id, name, car, score, distance, scrapes, kisses,
+const SCORE_COLUMNS = `id, name, CASE car WHEN 'Ridgeback X4' THEN 'Dunham 66' ELSE car END AS car,
+  score, distance, scrapes, kisses,
   near_misses AS nearMisses, angle_points AS anglePoints, drift_seconds AS driftSeconds, wet_drift_seconds AS wetDriftSeconds,
   freight_passes AS freightPasses, patrol_clears AS patrolClears, played_seconds AS playedSeconds,
   reason, created_at AS createdAt`;

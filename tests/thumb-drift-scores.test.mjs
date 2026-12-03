@@ -14,7 +14,7 @@ const replayFixture = `
     if (!["first", "second", "third"].includes(replay)) return null;
     const index = ["first", "second", "third"].indexOf(replay);
     return {
-      id: String(index + 1).repeat(64), car: "Sable 180",
+      id: String(index + 1).repeat(64), car: index===2 ? "Ridgeback X4" : "Sable 180",
       score: [1000, 1200, 1200][index], distance: [930, 1020, 1090][index],
       scrapes: 3, kisses: 2, nearMisses: 1, driftSeconds: 12.4,
       anglePoints: [0, 18, 47][index],
@@ -130,13 +130,16 @@ test("SQLite Durable Object verifies, ranks, deduplicates, and persists scores a
     const duplicate = await post(runtime, { name: "OTHER", replay: "first" });
     assert.deepEqual(await duplicate.json(), { entry });
     assert.equal((await post(runtime, { name: "7", replay: "second" })).status, 200);
-    assert.equal((await post(runtime, { name: "D R!-", replay: "third" })).status, 200);
+    const offroader = await post(runtime, { name: "D R!-", replay: "third" });
+    assert.equal(offroader.status, 200);
+    assert.equal((await offroader.json()).entry.car,"Dunham 66");
     await runtime.dispose();
     runtime = undefined;
 
     runtime = await makeRuntime(directory);
     const reopened = await runtime.dispatchFetch(scoreUrl);
     const { entries } = await reopened.json();
+    assert.equal(entries[0].car,"Dunham 66");
     assert.deepEqual(entries.map(({ name, score, distance, anglePoints }) => [name, score, distance, anglePoints]), [
       ["D R!-", 1200, 1090, 47],
       ["7", 1200, 1020, 18],
