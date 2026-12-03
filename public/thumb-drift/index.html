@@ -2170,10 +2170,10 @@ function groundedPrism(mesh, g, config) {
   const [tail, tailWidth, tailHeight] = stations[0];
   const [nose, noseWidth, noseHeight] = stations.at(-1);
   const wheels = [[axles[0],tire],[axles[1],frontTire]];
-  const arches = wheels.map(([z,radius])=>[z,radius+.04,radius]);
+  const arches = wheels.map(([z,radius])=>[z,radius+.06,radius]);
   const positions = [...new Set([
     ...stations.map(station=>station[0]),
-    ...arches.flatMap(([z,arch])=>[-arch,-arch*.66,0,arch*.66,arch].map(offset=>z+offset))
+    ...arches.flatMap(([z,arch])=>[-1,-.94,-.84,-.66,-.37,0,.37,.66,.84,.94,1].map(fraction=>z+arch*fraction))
   ])].filter(z=>z>=tail && z<=nose).sort((a,b)=>a-b);
   const read = z => {
     const next = stations.findIndex(station=>station[0]>=z);
@@ -2183,16 +2183,17 @@ function groundedPrism(mesh, g, config) {
     const height = mix(a[2],b[2],progress);
     const wheel = arches.find(([axle,arch])=>Math.abs(z-axle)<arch-.001);
     const cut = wheel ? wheel[2]+wheel[1]*Math.sqrt(1-((z-wheel[0])/wheel[1])**2) : .23;
-    return [z,mix(a[1],b[1],progress),Math.min(cut,height-.075),height];
+    const shoulder = height-(wheel ? .032 : .05);
+    return [z,mix(a[1],b[1],progress),Math.min(cut,shoulder-.009),height,shoulder];
   };
   for (let i=1;i<positions.length;i++) {
-    const [az,aw,ab,ah] = read(positions[i-1]);
-    const [bz,bw,bb,bh] = read(positions[i]);
+    const [az,aw,ab,ah,as] = read(positions[i-1]);
+    const [bz,bw,bb,bh,bs] = read(positions[i]);
     face(mesh,[[-aw*.87,ah,az],[aw*.87,ah,az],[bw*.87,bh,bz],[-bw*.87,bh,bz]],g.top,MAT.enamel);
     for (const side of [-1,1]) {
-      face(mesh,[[side*aw,ab,az],[side*bw,bb,bz],[side*bw,bh-.05,bz],[side*aw,ah-.05,az]],g.body,MAT.enamel,
+      face(mesh,[[side*aw,ab,az],[side*bw,bb,bz],[side*bw,bs,bz],[side*aw,as,az]],g.body,MAT.enamel,
         {lights:[.70,.72,.96,.95]});
-      face(mesh,[[side*aw,ah-.05,az],[side*bw,bh-.05,bz],[side*bw*.87,bh,bz],[side*aw*.87,ah,az]],g.shade,MAT.enamel);
+      face(mesh,[[side*aw,as,az],[side*bw,bs,bz],[side*bw*.87,bh,bz],[side*aw*.87,ah,az]],g.shade,MAT.enamel);
     }
   }
   const [za,wa,ba,ha] = read(axles[0]+arches[0][1]);
@@ -2537,10 +2538,12 @@ function buildOctoExpress(g) {
   const mesh = [];
   noveltyBox(mesh,[-.83,.83],[.26,.56],[-1.86,.56],g.sill,MAT.steel);
   noveltyBox(mesh,[-.78,.78],[.52,1.36],[-1.66,.29],g.body);
-  noveltyBox(mesh,[-.25,.25],[.33,.90],[.29,1.68],g.shade,MAT.steel);
+  noveltyBox(mesh,[-.25,.25],[.33,.90],[.29,1.30],g.shade,MAT.steel);
+  noveltyBox(mesh,[-.25,.25],[.65,.90],[1.30,1.68],g.shade,MAT.steel);
   noveltyBox(mesh,[-.45,.45],[.60,1.13],[.29,.91],g.body);
   noveltyWheel(mesh,g,0,1.67,.31,.25);
   for (const side of [-1,1]) {
+    noveltyBox(mesh,[side*.152,side*.190],[.303,.722],[1.602,1.725],g.sill,MAT.steel);
     noveltyWheel(mesh,g,side*.87,-1.17,.29,.23);
     drawSideLivery(mesh,g.livery,side,[-1.65,.78,.56,1.05],[.28,.78,.56,1.05]);
     noveltyBox(mesh,[side*.733-.022,side*.733+.022],[1.36,1.664],[-1.62,-1.55],g.shade,MAT.steel);
@@ -8575,17 +8578,21 @@ const semiTrailerAxles = [-9.18,-10.49];
 function buildSemiCab() {
   const mesh=[];
   const f=trafficLocalFrame;
-  block(mesh,f(-3.2),f(3.39),-1.175,1.175,.42,.79,"#434551",MAT.enamel);
-  block(mesh,f(-.52),f(3.45),-1.096,1.096,.65,1.43,"#a15649",MAT.enamel);
-  block(mesh,f(-1.18),f(1.44),-1.119,1.119,.76,2.82,"#ab6853",MAT.enamel);
+  block(mesh,f(-3.2),f(3.39),-.715,.715,.42,.79,"#434551",MAT.enamel);
+  block(mesh,f(-.52),f(3.45),-.855,.855,.65,.996,"#895148",MAT.enamel);
+  block(mesh,f(-.52),f(3.45),-1.096,1.096,.995,1.43,"#a15649",MAT.enamel);
+  block(mesh,f(-1.18),f(1.44),-.718,.718,.76,.996,"#854735",MAT.enamel);
+  block(mesh,f(-1.18),f(1.44),-1.119,1.119,.995,2.82,"#ab6853",MAT.enamel);
   block(mesh,f(-1.1),f(1.31),-.968,.968,2.8,2.97,"#c89375",MAT.enamel);
-  block(mesh,f(-3.04),f(-1.11),-1.138,1.138,.71,.94,"#5f6673",MAT.steel);
+  block(mesh,f(-3.04),f(-1.11),-.717,.717,.71,.94,"#5f6673",MAT.steel);
+  for (const z of [-2.05,-.76,2.56]) block(mesh,f(z-.105),f(z+.105),-.99,.99,.422,.530,"#51535e",MAT.steel);
   block(mesh,f(semiKingpin-.36),f(semiKingpin+.35),-.42,.42,.94,1.001,"#7d7b82",MAT.steel);
   cross(mesh,f(1.449),-.965,.965,1.91,2.657,"#394554",MAT.glass);
+  cross(mesh,f(3.451),-1.096,1.096,.65,.995,"#a15649",MAT.enamel);
   cross(mesh,f(3.464),-.551,.551,.74,1.323,"#39434e",MAT.grating);
   for (const side of [-1,1]) {
     plane(mesh,f(-.14),f(1.25),side*1.126,1.867,2.615,"#435363",MAT.glass);
-    block(mesh,f(-.565),f(.792),side*.94,side*1.137,.52,.84,"#9c9592",MAT.steel);
+    block(mesh,f(-.235),f(.792),side*.715,side*1.137,.52,.84,"#9c9592",MAT.steel);
     block(mesh,f(-.836),f(-.65),side*.965,side*1.131,1.1,3.12,"#aaa69e",MAT.steel);
     cross(mesh,f(3.467),side*.716,side*1.044,.76,1.18,"#f7eabf",MAT.enamel,{emit:1.08});
     const x=side*1.185;
