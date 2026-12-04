@@ -6,10 +6,10 @@ export const catalog = [
     id:'kowan-drift', title:'Kōwan Drift', kind:'game', genre:'Arcade drifting',
     description:'An endless drift game with a chase camera and a garage of tuner cars. Slide through industrial roads, keep clear of the barriers, and try to beat your best run. Pick and customize your car before heading back out.',
     href:base+'/thumb-drift/',
-    art:'incoming/kowan-drift/trailer-current/kowan-drift-trailer-portrait.png',
-    video:'incoming/kowan-drift/trailer-current/kowan-drift-trailer-portrait.webm',
-    videoFallback:'incoming/kowan-drift/trailer-current/kowan-drift-trailer-portrait.mp4',
-    note:'Road showcase · Actual Kōwan Drift gameplay'
+    art:'incoming/kowan-drift/trailer-waterfront/mile-15.png',
+    video:'incoming/kowan-drift/trailer-waterfront/mile-15.webm',
+    videoFallback:'incoming/kowan-drift/trailer-waterfront/mile-15.mp4',
+    note:'Mile 15 · Waterfront'
   },
   {
     id:'null-hand', title:'Null Hand', kind:'game', genre:'Turn-based card battler',
