@@ -21,7 +21,8 @@ for(const original of catalog){
   const value=item[key];if(!value)continue;
   if(value.startsWith('original/'))item[key]='/'+value.slice('original/'.length);
   else if(value.startsWith('incoming/')){
-   const name='media/'+item.id+(key==='video'?'.webm':'.png');
+   const extension=key==='videoFallback'?'.mp4':key==='video'?'.webm':'.png';
+   const name='media/'+item.id+extension;
    files.set(name,await readFile(path.join(source,value)));item[key]=name;
   }
  }
