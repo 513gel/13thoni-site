@@ -1,0 +1,15 @@
+{
+  "id": "/thumb-drift/",
+  "name": "Kōwan Drift",
+  "short_name": "Kōwan Drift",
+  "description": "Endless arcade drifting through rain-slick industrial roads.",
+  "start_url": "/thumb-drift/",
+  "scope": "/thumb-drift/",
+  "display": "standalone",
+  "theme_color": "#120e10",
+  "background_color": "#120e10",
+  "icons": [
+    {"src": "kowan-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "kowan-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

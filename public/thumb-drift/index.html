@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#120e10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./kowan-app-192.png">
   <title>Kōwan Drift | Arcade Drift Game</title>
   <meta name="description" content="Play Kōwan Drift, an endless arcade drift game with rain-slick industrial roads, customizable tuner cars, and a shared high-score board.">
   <link rel="canonical" href="https://13thoni.com/thumb-drift/">
@@ -235,6 +239,11 @@ button:focus-visible { outline: 2px solid var(--aqua); outline-offset: 4px; }
 .game { width: 100%; height: 100%; height: 100dvh; position: relative; isolation: isolate; user-select: none; touch-action: none; }
 .game[data-mode="menu"] { touch-action: manipulation; }
 .game[data-mode="paused"], .game[data-mode="wrecked"], .game[data-mode="error"] { touch-action: pan-y; }
+.game:is([data-mode="running"], [data-mode="countdown"], [data-mode="impact"]) {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
 #world, .grade { position: absolute; inset: 0; width: 100%; height: 100%; }
 #world { image-rendering: pixelated; }
 .grade { pointer-events: none; background: linear-gradient(180deg, #080d1785, transparent 24%, transparent 73%, #120e1897), radial-gradient(ellipse at 52% 45%, transparent 46%, #110a155b 100%); }
@@ -2123,6 +2132,14 @@ html, body { background: #120e10; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#paused .settings-fullscreen {
+  width: 100%;
+  margin-top: 5px;
+  min-height: 44px;
+  color: #fff0e3;
+  font: 700 13px/1.2 var(--ui);
+}
+#fullscreenHelp { margin-top: 6px; }
 #paused .range-setting { padding-block: 8px 3px; }
 #paused .range-setting output { color: #e9c7bd; font: 12px/1 var(--mono); }
 #paused .range-setting input { height: 27px; }
@@ -3459,6 +3476,8 @@ html, body { background: #120e10; }
             <label class="select-setting" for="displayQuality"><span>Graphics quality</span><select id="displayQuality" aria-describedby="displayQualityHelp"><option value="low">Low</option><option value="retro">Pixelated</option><option value="sharp" selected>Sharp</option></select></label>
             <p id="displayQualityHelp" class="settings-hint">Sharper road detail and full scenery effects. Uses more graphics power.</p>
             <label class="range-setting"><span>Brightness</span><output id="brightnessValue" for="brightness">100%</output><input id="brightness" type="range" min="75" max="145" value="100"></label>
+            <button id="fullscreenToggle" class="secondary settings-fullscreen" type="button" hidden>Enter fullscreen</button>
+            <p id="fullscreenHelp" class="settings-hint" role="status" hidden></p>
           </fieldset>
           <fieldset class="settings-audio">
             <legend>Audio</legend>
@@ -17306,6 +17325,7 @@ const hud = id("hud");
 const paused = id("paused");
 const wrecked = id("wrecked");
 const touchPrimary = matchMedia("(pointer: coarse)");
+const installedDisplay = matchMedia("(display-mode: standalone)");
 const storageKey = "thumb-drift-kowan-street-run";
 const scoreFormat = new Intl.NumberFormat("en-US");
 const rangeDefaults = {
@@ -17376,6 +17396,8 @@ let lastHaptic = "";
 let launchElapsed = 0;
 let driftGuideDismissed = false;
 let resumeMode = "running";
+let triedTouchFullscreen = false;
+let fullscreenDenied = false;
 const hapticPatterns = { kiss:19,scrape:[27,10,18],wreck:[85,38,41] };
 
 function label(element, value) {
@@ -17414,6 +17436,56 @@ function refreshSettingsPanel() {
   id("displayQuality").value = settings.displayQuality;
   label(id("displayQualityHelp"),performanceNotes[settings.displayQuality]);
   id("hapticsSetting").hidden = !supportsVibration;
+  refreshFullscreenSetting();
+}
+
+function appWindow() {
+  return installedDisplay.matches || navigator.standalone === true;
+}
+
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement;
+}
+
+function canEnterFullscreen() {
+  const root = document.documentElement;
+  return Boolean((document.fullscreenEnabled && root.requestFullscreen) ||
+    (document.webkitFullscreenEnabled && root.webkitRequestFullscreen));
+}
+
+function refreshFullscreenSetting() {
+  const button = id("fullscreenToggle"), help = id("fullscreenHelp");
+  const active = Boolean(fullscreenElement());
+  const enabled = canEnterFullscreen();
+  button.hidden = !active && (appWindow() || !enabled);
+  label(button,active ? "Exit fullscreen" : "Enter fullscreen");
+  const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  const showAppleHelp = appleTouch && /^https?:$/.test(location.protocol) &&
+    !appWindow() && !active && (!enabled || fullscreenDenied);
+  const message = showAppleHelp ? "For fullscreen, open in Safari, tap Share, choose Add to Home Screen, and turn on Open as Web App if shown." :
+    fullscreenDenied ? "Fullscreen was unavailable. Try opening the game in its own browser tab." : "";
+  help.hidden = !message;
+  label(help,message);
+}
+
+async function toggleGameFullscreen() {
+  const root = document.documentElement;
+  triedTouchFullscreen = true;
+  fullscreenDenied = false;
+  try {
+    if (fullscreenElement()) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.webkitExitFullscreen();
+    } else if (document.fullscreenEnabled && root.requestFullscreen) {
+      await root.requestFullscreen({navigationUI:"hide"});
+    } else if (document.webkitFullscreenEnabled && root.webkitRequestFullscreen) {
+      await root.webkitRequestFullscreen();
+    }
+  } catch {
+    fullscreenDenied = true;
+  }
+  refreshFullscreenSetting();
 }
 
 function redrawSettingsScene() {
@@ -17501,9 +17573,20 @@ function refreshDriftGuide() {
   if (views.driftGuide.hidden !== hidden) views.driftGuide.hidden = hidden;
 }
 
+function drivingSurfaceActive() {
+  return mode === "running" || mode === "countdown" || mode === "impact";
+}
+
+function clearDrivingSelection() {
+  if (!drivingSurfaceActive()) return;
+  const selection = document.getSelection();
+  if (selection && !selection.isCollapsed) selection.removeAllRanges();
+}
+
 function setMode(next) {
   mode = next;
   game.dataset.mode = next;
+  clearDrivingSelection();
   game.dataset.drive = run.tutorialRoad && next !== "menu" ? "tutorial" : "street";
   if (next === "menu" || next === "paused" || next === "settings" || next === "error") cancelCallouts();
   menu.hidden = next !== "menu";
@@ -17535,6 +17618,8 @@ function launchHUD(count) {
 
 function startRun() {
   if (!graphics || gl.isContextLost()) return;
+  const enterFullscreen = mode==="menu" && touchPrimary.matches && !triedTouchFullscreen &&
+    !appWindow() && !fullscreenElement() && !matchMedia("(display-mode: fullscreen)").matches && canEnterFullscreen();
   syncRaceProgress(raceProgress,true);
   if (settings.sound) activateAudio();
   clearInput();
@@ -17552,6 +17637,7 @@ function startRun() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   refreshHUD();
   drawWorld(run,settings.car,false,0);
+  if (enterFullscreen) void toggleGameFullscreen();
 }
 
 function restartRun() {
@@ -17712,6 +17798,9 @@ function toggleSound() {
 views.sound.addEventListener("click",toggleSound);
 views.pauseSound.addEventListener("click",toggleSound);
 id("settingsOpen").addEventListener("click",openHomeSettings);
+id("fullscreenToggle").addEventListener("click",toggleGameFullscreen);
+document.addEventListener("fullscreenchange",refreshFullscreenSetting);
+document.addEventListener("webkitfullscreenchange",refreshFullscreenSetting);
 id("start").addEventListener("click", startRun);
 id("restart").addEventListener("click", restartRun);
 id("resume").addEventListener("click", resumeRun);
@@ -17729,6 +17818,20 @@ paused.addEventListener("keydown",event=>{
   event.preventDefault();
   (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
 });
+
+function preventDrivingDefault(event) {
+  if (drivingSurfaceActive() && event.cancelable) event.preventDefault();
+}
+
+// iOS browsers can start text selection even when steering captures the pointer.
+for (const type of ["touchstart","touchmove"]) {
+  game.addEventListener(type,event=>{
+    if (!event.target.closest("button")) preventDrivingDefault(event);
+  },{passive:false});
+}
+game.addEventListener("contextmenu",preventDrivingDefault);
+game.addEventListener("selectstart",preventDrivingDefault);
+document.addEventListener("selectionchange",clearDrivingSelection);
 
 game.addEventListener("pointerdown", event => {
   if ((mode !== "running" && mode !== "countdown") || pointer !== null || event.button !== 0 || event.target.closest("button")) return;
@@ -17811,10 +17914,16 @@ document.addEventListener("visibilitychange", () => {
     updateAudio(run, false, settings.sound, settings.car);
   }
 });
-window.addEventListener("resize", () => {
+function resizeGame() {
   resize();
   redrawSettingsScene();
-});
+}
+window.addEventListener("resize",resizeGame);
+if (typeof ResizeObserver === "function") {
+  new ResizeObserver(([entry])=>{
+    if (entry.contentRect.width!==width || entry.contentRect.height!==height) resizeGame();
+  }).observe(game);
+}
 touchPrimary.addEventListener("change", refreshMenu);
 canvas.addEventListener("webglcontextlost", () => {
   clearInput();
