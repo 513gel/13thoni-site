@@ -2,19 +2,36 @@ import { verifyReplay } from "./thumb-drift-replay.mjs";
 
 type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
 type VerifiedRun = NonNullable<Awaited<ReturnType<typeof verifyReplay>>>;
-type Entry = Omit<VerifiedRun, "name"> & { name: string; createdAt: string };
+type Entry = Omit<VerifiedRun, "name" | "longestDriftTicks"> & {
+  name: string; createdAt: string; longestDriftTicks: number | null;
+};
 
 const BODY_LIMIT = 64 * 1024;
 const BOARD_SIZE = 50;
+const SUMMARY_SIZE = 5;
 const TAG_CHARACTERS = "A-Z0-9 !?.+_@#&*-";
 const INVALID_TAG_CHARACTER = new RegExp(`[^${TAG_CHARACTERS}]`);
+const RANK_COLUMNS = {
+  distance: "distance",
+  score: "score",
+  longestDrift: "longest_drift_ticks",
+  nearMisses: "near_misses",
+  kisses: "kisses",
+  wetDrift: "wet_drift_seconds",
+  deepDrift: "angle_points",
+} as const;
+type Board = keyof typeof RANK_COLUMNS;
+const BOARDS = Object.keys(RANK_COLUMNS) as Board[];
+const LONGEST_DRIFT_COLUMN = "longest_drift_ticks INTEGER CHECK (longest_drift_ticks >= 0)";
 const SCORE_STORAGE_COLUMNS = [
   "id", "name", "car", "score", "distance", "scrapes", "kisses", "near_misses", "angle_points",
-  "drift_seconds", "wet_drift_seconds", "freight_passes", "patrol_clears", "played_seconds", "reason", "created_at",
+  "drift_seconds", "longest_drift_ticks", "wet_drift_seconds", "freight_passes", "patrol_clears",
+  "played_seconds", "reason", "created_at",
 ];
 const SCORE_COLUMNS = `id, name, CASE car WHEN 'Ridgeback X4' THEN 'Dunham 66' ELSE car END AS car,
   score, distance, scrapes, kisses,
-  near_misses AS nearMisses, angle_points AS anglePoints, drift_seconds AS driftSeconds, wet_drift_seconds AS wetDriftSeconds,
+  near_misses AS nearMisses, angle_points AS anglePoints, drift_seconds AS driftSeconds,
+  longest_drift_ticks AS longestDriftTicks, wet_drift_seconds AS wetDriftSeconds,
   freight_passes AS freightPasses, patrol_clears AS patrolClears, played_seconds AS playedSeconds,
   reason, created_at AS createdAt`;
 
@@ -32,6 +49,7 @@ const SCORE_TABLE = `
     near_misses INTEGER NOT NULL CHECK (near_misses >= 0),
     angle_points INTEGER NOT NULL DEFAULT 0 CHECK (angle_points >= 0),
     drift_seconds REAL NOT NULL CHECK (drift_seconds >= 0),
+    ${LONGEST_DRIFT_COLUMN},
     wet_drift_seconds REAL NOT NULL CHECK (wet_drift_seconds >= 0),
     freight_passes INTEGER NOT NULL CHECK (freight_passes >= 0),
     patrol_clears INTEGER NOT NULL CHECK (patrol_clears >= 0),
@@ -40,32 +58,47 @@ const SCORE_TABLE = `
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   ) STRICT;`;
 
-const SCORE_INDEX = `
-  CREATE INDEX IF NOT EXISTS thumb_drift_scores_rank ON thumb_drift_scores
-    (score DESC, distance DESC, created_at ASC, id ASC);
-`;
+const RANKINGS = Object.fromEntries(BOARDS.map(board => {
+  const column = RANK_COLUMNS[board];
+  const tieBreak = board === "distance" ? "score" : "distance";
+  return [board, {
+    index: board === "score" ? "thumb_drift_scores_rank" : `thumb_drift_scores_rank_${column}`,
+    filter: board === "score" || board === "distance" ? "" : `WHERE ${column} > 0`,
+    order: `${column} DESC, ${tieBreak} DESC, created_at ASC, id ASC`,
+  }];
+}));
 
 function openScoreStorage(state: DurableObjectState): SqlStorage {
   const db = state.storage.sql;
   const [table] = db.exec<{ sql: string }>(
     "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'thumb_drift_scores'",
   ).toArray();
-  if (table?.sql.includes("CONSTRAINT allowed_public_tag")) return db;
+  const hasShortTags = table?.sql.includes("CONSTRAINT allowed_public_tag");
+  const columns = new Set(table
+    ? db.exec<{ name: string }>("PRAGMA table_info(thumb_drift_scores)").toArray().map(column => column.name)
+    : []);
+  if (hasShortTags && columns.has("longest_drift_ticks")) return db;
 
   state.storage.transactionSync(() => {
-    if (table) {
-      const columns = new Set(db.exec<{ name: string }>("PRAGMA table_info(thumb_drift_scores)").toArray()
-        .map(column => column.name));
+    if (!table) {
+      db.exec(SCORE_TABLE);
+    } else if (hasShortTags) {
+      db.exec(`ALTER TABLE thumb_drift_scores ADD COLUMN ${LONGEST_DRIFT_COLUMN}`);
+    } else {
       const saveColumns = SCORE_STORAGE_COLUMNS.join(", ");
-      const readColumns = SCORE_STORAGE_COLUMNS.map(column => column === "angle_points" && !columns.has(column) ? "0" : column).join(", ");
+      const readColumns = SCORE_STORAGE_COLUMNS.map(column => {
+        if (column === "angle_points" && !columns.has(column)) return "0";
+        if (column === "longest_drift_ticks" && !columns.has(column)) return "NULL";
+        return column;
+      }).join(", ");
       db.exec("ALTER TABLE thumb_drift_scores RENAME TO thumb_drift_scores_legacy");
       db.exec(SCORE_TABLE);
       db.exec(`INSERT INTO thumb_drift_scores (${saveColumns}) SELECT ${readColumns} FROM thumb_drift_scores_legacy`);
       db.exec("DROP TABLE thumb_drift_scores_legacy");
-    } else {
-      db.exec(SCORE_TABLE);
     }
-    db.exec(SCORE_INDEX);
+    for (const { index, order, filter } of Object.values(RANKINGS)) {
+      db.exec(`CREATE INDEX IF NOT EXISTS ${index} ON thumb_drift_scores (${order}) ${filter}`);
+    }
   });
   return db;
 }
@@ -112,12 +145,23 @@ export class ThumbDriftScores {
     this.db = openScoreStorage(state);
   }
 
+  private entries(board: Board, limit: number): Entry[] {
+    const { filter, order } = RANKINGS[board];
+    return this.db.exec<Entry>(`SELECT ${SCORE_COLUMNS} FROM thumb_drift_scores
+      ${filter} ORDER BY ${order} LIMIT ?`, limit).toArray();
+  }
+
   async fetch(request: Request): Promise<Response> {
     try {
       if (request.method === "GET") {
-        const entries = this.db.exec<Entry>(`SELECT ${SCORE_COLUMNS} FROM thumb_drift_scores
-          ORDER BY score DESC, distance DESC, created_at ASC, id ASC LIMIT ?`, BOARD_SIZE).toArray();
-        return json({ entries, canSubmit: true });
+        const query = new URL(request.url).searchParams;
+        if (query.get("boards") === "top") {
+          const boards = Object.fromEntries(BOARDS.map(board => [board, this.entries(board, SUMMARY_SIZE)]));
+          return json({ entries: boards.score, boards, canSubmit: true });
+        }
+        const board = query.get("board") ?? "score";
+        if (!Object.hasOwn(RANK_COLUMNS, board)) return json({ error: "This leaderboard is unavailable." }, 400);
+        return json({ entries: this.entries(board as Board, BOARD_SIZE), canSubmit: true });
       }
       if (request.method !== "POST") {
         return json({ error: "This method is unavailable." }, 405, { Allow: "GET, POST" });
@@ -128,10 +172,13 @@ export class ThumbDriftScores {
 
       this.db.exec(`INSERT INTO thumb_drift_scores (
         id, name, car, score, distance, scrapes, kisses, near_misses, angle_points, drift_seconds,
-        wet_drift_seconds, freight_passes, patrol_clears, played_seconds, reason
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+        longest_drift_ticks, wet_drift_seconds, freight_passes, patrol_clears, played_seconds, reason
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE
+      SET longest_drift_ticks = excluded.longest_drift_ticks
+      WHERE thumb_drift_scores.longest_drift_ticks IS NULL AND excluded.longest_drift_ticks IS NOT NULL`,
       run.id, name, run.car, run.score, run.distance, run.scrapes, run.kisses, run.nearMisses,
-      run.anglePoints, run.driftSeconds, run.wetDriftSeconds, run.freightPasses, run.patrolClears, run.playedSeconds, run.reason);
+      run.anglePoints, run.driftSeconds, run.longestDriftTicks ?? null, run.wetDriftSeconds,
+      run.freightPasses, run.patrolClears, run.playedSeconds, run.reason);
       const entry = this.db.exec<Entry>(
         `SELECT ${SCORE_COLUMNS} FROM thumb_drift_scores WHERE id = ?`, run.id,
       ).one();
