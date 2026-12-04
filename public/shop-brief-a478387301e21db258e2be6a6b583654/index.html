@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="robots" content="noindex, nofollow, noarchive">
+ <meta name="referrer" content="no-referrer">
+ <title>Your woodworking shop — a quick plan</title>
+ <link rel="stylesheet" href="./form.css">
+ <script type="module" src="./form.mjs"></script>
+</head>
+<body>
+ <main>
+  <header>
+   <p class="eyebrow">A little planning before lunch</p>
+   <h1>Let’s figure out your shop.</h1>
+   <p class="intro">What would you like to sell, and what would you rather not spend your day managing?</p>
+   <p>About five minutes. Every answer is optional. Rough guesses and “not sure yet” are welcome.</p>
+  </header>
+  <aside class="notice" aria-label="How your answers are saved">
+   <strong>Your answers stay on this device.</strong>
+   <p>This page does not send answers to a server. Drafts save in this browser when storage is available. When you’re done, save and download the JSON file, then send it back to the person who sent you this link.</p>
+   <p class="small">Please don’t include passwords, payment details, customer names, or private account information. Anyone using this browser may be able to see its saved draft.</p>
+  </aside>
+  <p id="draft-status" class="draft-status" role="status" aria-live="polite">Loading your draft…</p>
+  <noscript><p class="notice">JavaScript is needed to keep a draft and download your answers. Please enable it in your browser, then reload this page.</p></noscript>
+  <div id="questionnaire" role="form" aria-label="Woodworking shop questionnaire"></div>
+  <section class="finish" id="finish" hidden>
+   <h2>Keep a copy, then send it back.</h2>
+   <p>Save keeps your answers in this browser. Download gives you a readable JSON file to send back before lunch. Neither action submits your answers online.</p>
+   <div class="actions"><button id="save" type="button">Save answers on this device</button><button id="download" type="button" class="secondary">Download JSON</button></div>
+   <p id="save-status" role="status" aria-live="polite"></p>
+   <button type="button" class="text-button" id="clear">Clear this device’s draft</button>
+  </section>
+ </main>
+</body>
+</html>

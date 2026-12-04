@@ -2,6 +2,7 @@
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import { handleThumbDriftScores } from "./thumb-drift-scores";
+import { SHOP_BRIEF_PATH, shopBrief } from "./shop-brief";
 export { ThumbDriftScores } from "./thumb-drift-scores";
 
 interface Env {
@@ -72,6 +73,10 @@ const worker = {
     if (url.hostname === "www.13thoni.com") {
       url.hostname = "13thoni.com";
       return Response.redirect(url.toString(), 301);
+    }
+
+    if (url.pathname === SHOP_BRIEF_PATH || url.pathname.startsWith(SHOP_BRIEF_PATH + "/")) {
+      return shopBrief(request, env.ASSETS);
     }
 
     if (url.pathname === "/thumb-drift/api/scores") {
