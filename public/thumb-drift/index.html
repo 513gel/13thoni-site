@@ -666,6 +666,11 @@ h1 { font-size: clamp(36px, 5vw, 68px); margin-block: 18px 19px; }
   gap: 10px;
   padding: 16px 0 10px;
 }
+.garage-playtest-note {
+  margin: 0 0 4px;
+  color: #ffd0a0;
+  font: 700 12px/1.2 var(--ui);
+}
 .garage-panel-head h2 {
   min-width: 0;
   color: var(--workbench-light);
@@ -10763,6 +10768,8 @@ const customColorDefaults = {
   wheels:{base:"#b5bec9",accent:"#475565"},
   glow:{base:"#55ccff",accent:"#ff57b1"}
 };
+const garagePlaytest = new URLSearchParams(location.search).get("garage-preview")==="1";
+const playtestCosmetics = {};
 
 const customFinishes = [
   {id:"custom-solid",title:"Solid",finish:"solid",description:"One color of your choice."},
@@ -10891,7 +10898,13 @@ function cosmeticChoice(slot, id) {
 }
 
 function cosmeticUnlocked(choice) {
-  return !choice.requires || achievementEarned(choice.requires) || settings.progression.legacyFinishes.includes(choice.id);
+  return (garagePlaytest && !choice.legacy) || !choice.requires ||
+    achievementEarned(choice.requires) || settings.progression.legacyFinishes.includes(choice.id);
+}
+
+function garageCosmeticLoadout(carIndex) {
+  const saved = settings.progression.loadouts[carIndex];
+  return playtestCosmetics[carIndex] ? {...saved,...playtestCosmetics[carIndex]} : saved;
 }
 
 function equippedCosmetic(slot,loadout) {
@@ -10903,11 +10916,11 @@ function equippedCosmetic(slot,loadout) {
 
 function garageColorPalette(carIndex,slot,choice) {
   const base=choice?.swatch || (slot==="paint" ? garages[carIndex].body : customColorDefaults[slot].base);
-  return customPartColors(slot,settings.progression.loadouts[carIndex]?.colors?.[slot],base);
+  return customPartColors(slot,garageCosmeticLoadout(carIndex)?.colors?.[slot],base);
 }
 
 function getEquippedCosmetics(carIndex) {
-  const stored = settings.progression.loadouts[carIndex];
+  const stored = garageCosmeticLoadout(carIndex);
   const equipped=Object.fromEntries(Object.entries(cosmeticOptions).map(([slot,choices])=>{
     const choice = cosmeticChoice(slot,stored?.[slot]);
     return [slot,choice && cosmeticUnlocked(choice) ? choice.id : choices[0].id];
@@ -10942,9 +10955,9 @@ function setLicensePlate(carIndex,input) {
 function equipCosmetic(carIndex, slot, id, colors) {
   const choice = cosmeticChoice(slot,id);
   if (!Number.isInteger(carIndex) || !carAvailable(carIndex) || !choice || choice.legacy || !cosmeticUnlocked(choice)) return false;
-  const { loadouts } = settings.progression;
-  const loadout=loadouts[carIndex] ?? {};
-  const next={...loadout,[slot]:id};
+  const loadouts = garagePlaytest ? playtestCosmetics : settings.progression.loadouts;
+  const loadout=garageCosmeticLoadout(carIndex) ?? {};
+  const next={...loadouts[carIndex],[slot]:id};
   if (choice.custom) {
     const current=garageColorPalette(carIndex,slot,cosmeticChoice(slot,loadout[slot]));
     const base=colors===undefined ? current.base : normalizeGarageColor(colors?.base);
@@ -10958,7 +10971,7 @@ function equipCosmetic(carIndex, slot, id, colors) {
     rebuildGarageCar(carIndex);
     if (mode === "menu") drawWorld(run,settings.car,true,performance.now()/1000);
   }
-  saveSettings();
+  if (!garagePlaytest) saveSettings();
   return true;
 }
 
@@ -16508,6 +16521,7 @@ const garageExperience = (() => {
           <h2 id="garageTuneTitle" tabindex="-1">Customize</h2>
           <strong class="garage-tune-car"></strong>
         </header>
+        <p class="garage-playtest-note" ${garagePlaytest ? "" : "hidden"}>Garage playtest · Finish changes last until reload.</p>
         <div class="garage-slot-tabs" role="tablist" aria-label="Customization category"></div>
         <div id="garageParts" class="garage-parts" role="tabpanel" tabindex="0"></div>
         <button type="button" class="primary garage-run"><span>START RUN</span><span class="go-arrow" aria-hidden="true">↗</span></button>
