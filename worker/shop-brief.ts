@@ -4,7 +4,9 @@ export const SHOP_BRIEF_PATH = "/shop-brief-a478387301e21db258e2be6a6b583654";
 export async function shopBrief(request: Request, assets: Fetcher): Promise<Response> {
   const url = new URL(request.url);
   const headers = new Headers({
-    "Cache-Control": "no-store",
+    // Keep the host from injecting analytics into this standalone form.
+    // https://developers.cloudflare.com/web-analytics/get-started/
+    "Cache-Control": "no-store, no-transform",
     "X-Robots-Tag": "noindex, nofollow, noarchive",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",

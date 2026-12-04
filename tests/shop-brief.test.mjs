@@ -13,7 +13,7 @@ async function request(suffix='/',method='GET'){
 }
 test('standalone questionnaire is signed-out, noindex and not linked from navigation or sitemap',async()=>{
  const response=await request();assert.equal(response.status,200);
- assert.match(response.headers.get('x-robots-tag'),/noindex/);assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.match(response.headers.get('x-robots-tag'),/noindex/);assert.match(response.headers.get('cache-control'),/no-store/);assert.match(response.headers.get('cache-control'),/no-transform/);
  const html=await response.text();assert.match(html,/Every answer is optional/);assert.match(html,/does not send answers to a server/);assert.match(html,/send it back/);
  assert.doesNotMatch(html,/<form\b/,'no native GET form can put answers in URLs');
  for(const file of ['public/sitemap.xml','public/library/index.html','prototypes/console-dashboard/catalog.mjs'])assert.ok(!(await readFile(file,'utf8')).includes(path),file);
