@@ -12161,13 +12161,11 @@ function poseGigglesRoof(roof,pose) {
   const height = gigglesSpringHeight+pose.y;
   const pitch = Math.atan2(pose.z,height)*.72;
   const roll = -Math.atan2(pose.x,height)*.72;
-  const facing = -2.39;
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const cr = Math.cos(roll), sr = Math.sin(roll);
-  const cy = Math.cos(facing), sy = Math.sin(facing);
+  // The head is modeled facing the car's local +Z. Apply only the spring's pitch and roll.
   for (let i=0; i<head.length; i+=VERTEX_SIZE) {
-    const x = head[i]*cy+head[i+2]*sy;
-    const z = head[i+2]*cy-head[i]*sy;
+    const x = head[i], z = head[i+2];
     const y = head[i+1]*cp-z*sp;
     const offset = wire.length+i;
     vertices[offset] = mount.x+pose.x+x*cr-y*sr;
