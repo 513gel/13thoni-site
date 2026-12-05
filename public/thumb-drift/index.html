@@ -3430,6 +3430,194 @@ html, body { background: #120e10; }
   .td-score-actions { margin-top: 5px; }
   .td-score-actions button { min-height: 39px; }
 }
+
+.results-unlocks {
+  --unlock-cream: var(--racer-paper, #fff0e3);
+  --unlock-red: var(--racer-brake, #ff6554);
+  --unlock-ink: var(--cabinet-dark, #170d14);
+  --unlock-muted: #e0bec0;
+  width: min(480px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  max-width: none;
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 0;
+  border-bottom: 1px solid #b9737b;
+  border-radius: 9px 9px 23px 9px;
+  color: var(--unlock-cream);
+  background:
+    radial-gradient(ellipse at 0 50%, #65374883, transparent 66%),
+    linear-gradient(141deg, #3e1f2d, #21141e 58%, #180f16);
+  box-shadow: 0 20px 55px #0c070dd9, 0 0 0 1px #ff8c7f4d;
+  scrollbar-width: thin;
+  scrollbar-color: #bd646c var(--unlock-ink);
+}
+
+.results-unlocks[open] { animation: show-results-unlocks .18s ease-out both; }
+.results-unlocks::backdrop { background: #140b17ad; }
+@keyframes show-results-unlocks {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.results-unlocks[data-reduced-motion][open] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .results-unlocks[open] { animation: none; }
+}
+
+.results-unlocks-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 8px 2px clamp(16px, 4.5vw, 28px);
+  border-block: 2px solid var(--unlock-red);
+}
+
+.results-unlocks-head::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 47% 0 0;
+  background:
+    repeating-linear-gradient(180deg, #74344429 0 1px, transparent 1px 5px),
+    linear-gradient(115deg, var(--unlock-cream), #ffd1bb);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+  content: "";
+}
+
+.results-unlocks-head::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 calc(53% - 17px);
+  width: 30px;
+  transform: skewX(-23deg);
+  background: repeating-linear-gradient(180deg, var(--unlock-red) 0 2px, transparent 2px 5px);
+  content: "";
+}
+
+.results-unlocks-head p {
+  margin: 0;
+  color: #31111a;
+  font: italic 900 clamp(23px, 5.7vw, 30px)/1 var(--display-ui);
+  text-transform: uppercase;
+}
+
+.results-unlocks button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--unlock-cream);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.results-unlocks button:hover:not([aria-disabled="true"]) { background: #e092a125; }
+.results-unlocks button:focus-visible { outline: 2px solid #ffbb90; outline-offset: -3px; }
+.results-unlocks button[aria-disabled="true"] { opacity: .4; cursor: default; }
+.results-unlocks-head button { font: 700 24px/1 var(--ui); }
+
+.results-unlocks-content {
+  display: grid;
+  grid-template-columns: clamp(72px, 21vw, 115px) minmax(0, 1fr);
+  gap: clamp(12px, 4vw, 22px);
+  align-items: center;
+  min-height: 130px;
+  padding: clamp(16px, 5vw, 27px);
+}
+
+.results-unlocks-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--unlock-cream);
+  pointer-events: none;
+}
+.results-unlocks-art::before {
+  position: absolute;
+  z-index: 0;
+  inset: 3%;
+  border: 1px solid #ffab8a8c;
+  border-radius: 50%;
+  background: repeating-linear-gradient(180deg, #d5717534 0 1px, #28142124 1px 4px);
+  mask-image: linear-gradient(#000, #000d 70%, transparent);
+  content: "";
+}
+.results-unlocks-art svg,
+.results-unlocks-art img { position: relative; width: 100%; height: 100%; object-fit: contain; }
+.results-unlocks-art img {
+  padding: 5%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 9px #15080fc9);
+}
+.results-unlocks-streak { color: #fe6859; opacity: .85; }
+.results-unlocks-badge {
+  position: relative;
+  color: var(--unlock-cream);
+  font-size: 40px;
+  text-shadow: 2px 2px #ac4656;
+}
+.results-unlocks-content:is([data-type="achievement"],.has-art) .results-unlocks-art svg,
+.results-unlocks-content:is([data-type="car"],.has-art) .results-unlocks-badge { display: none; }
+.results-unlocks-copy p { margin: 0; }
+#resultsUnlockType {
+  color: #ffb39a;
+  font: 700 12px/1.2 var(--ui);
+  letter-spacing: .095em;
+  text-transform: uppercase;
+}
+#resultsUnlockName {
+  margin: 2px 0 6px;
+  color: var(--unlock-cream);
+  font: italic 900 clamp(28px, 8vw, 50px)/.89 var(--display-ui);
+  letter-spacing: -.014em;
+  text-shadow: 2px 2px #873247;
+  overflow-wrap: anywhere;
+}
+#resultsUnlockName:focus { outline: none; }
+#resultsUnlockDetail { color: var(--unlock-muted); font: 500 15px/1.26 var(--ui); }
+#resultsUnlockRewards {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--unlock-cream);
+  font: 700 14px/1.2 var(--ui);
+}
+#resultsUnlockRewards li {
+  padding-left: 11px;
+  background: linear-gradient(115deg, #ff785c 0 4px, transparent 4px) left center / 8px 9px no-repeat;
+}
+
+.results-unlocks-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 54px;
+  border-top: 1px solid #b3878b50;
+  background: repeating-linear-gradient(180deg, #ff8d8012 0 1px, transparent 1px 5px), #21131c;
+  font: 700 15px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.results-unlocks-nav span { min-width: 42px; text-align: center; }
+.results-unlocks-nav button span {
+  width: 12px;
+  min-width: 0;
+  height: 12px;
+  border-style: solid;
+  border-width: 3px 3px 0 0;
+  transform: rotate(45deg);
+}
+#resultsUnlockPrevious span { transform: rotate(-135deg); }
 </style>
 </head>
 <body>
@@ -3528,6 +3716,42 @@ html, body { background: #120e10; }
         </details>
       </div>
     </section>
+
+    <dialog id="resultsUnlockDialog" class="results-unlocks" aria-labelledby="resultsUnlockTitle" aria-describedby="resultsUnlockDetail">
+      <header class="results-unlocks-head">
+        <p id="resultsUnlockTitle">New unlocks</p>
+        <button id="resultsUnlockClose" type="button" aria-label="Close unlocks"><span aria-hidden="true">×</span></button>
+      </header>
+      <section id="resultsUnlockContent" class="results-unlocks-content" aria-labelledby="resultsUnlockName">
+        <div class="results-unlocks-art" aria-hidden="true">
+          <svg viewBox="0 0 92 65" role="presentation" focusable="false">
+            <path class="results-unlocks-streak" d="M7 49h18M3 54h27M13 59h21" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M13 45v-7l8-9 14-3 12-13h23l12 14 5 3 2 15-8 4H17z" fill="currentColor"/>
+            <path d="m36 28 13-12h19l9 12zM20 35h15l-3 5H18zm49 1h15v3H70z" fill="#442534"/>
+            <path d="M17 45h66" fill="none" stroke="#b64d56" stroke-width="2"/>
+            <path d="M42 33h7" fill="none" stroke="#73394d" stroke-width="2"/>
+            <circle cx="28" cy="48" r="9" fill="#21121b" stroke="currentColor" stroke-width="2"/>
+            <circle cx="75" cy="48" r="9" fill="#21121b" stroke="currentColor" stroke-width="2"/>
+            <circle cx="28" cy="48" r="3" fill="#a86675"/>
+            <circle cx="75" cy="48" r="3" fill="#a86675"/>
+          </svg>
+          <img id="resultsUnlockArt" alt="" hidden>
+          <span class="results-unlocks-badge">★</span>
+        </div>
+        <div class="results-unlocks-copy">
+          <p id="resultsUnlockType"></p>
+          <h2 id="resultsUnlockName" tabindex="-1" autofocus></h2>
+          <p id="resultsUnlockDetail"></p>
+          <ul id="resultsUnlockRewards" aria-label="Customization rewards" hidden></ul>
+        </div>
+      </section>
+      <nav id="resultsUnlockNav" class="results-unlocks-nav" aria-label="Browse unlocks" hidden>
+        <button id="resultsUnlockPrevious" type="button" aria-label="Previous unlock"><span aria-hidden="true"></span></button>
+        <span id="resultsUnlockCount"></span>
+        <button id="resultsUnlockNext" type="button" aria-label="Next unlock"><span aria-hidden="true"></span></button>
+      </nav>
+      <span id="resultsUnlockAnnouncement" class="sr-only" role="status"></span>
+    </dialog>
 
     <section id="paused" class="veil" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
       <div class="pause-card">
@@ -13317,6 +13541,7 @@ const progressCounters = [["totalKisses","kisses"],["totalNearMisses","nearMisse
   ["totalFreightPasses","freightPasses"],["totalPatrolClears","patrolClears"]];
 const cosmeticsBySlot = Object.fromEntries(Object.entries(cosmeticOptions).map(([slot,choices])=>
   [slot,new Map(choices.map(choice=>[choice.id,choice]))]));
+const cosmeticSlotLabels = {paint:"Paint",wheels:"Wheels",glow:"Underglow",livery:"Livery",plate:"Plate"};
 
 function raceCalendarDay(date = new Date()) {
   const month = String(date.getMonth()+1).padStart(2,"0");
@@ -13393,6 +13618,33 @@ function carsUnlockedSince(distance) {
 
 function achievementEarned(id) {
   return settings.progression.earned.includes(id);
+}
+
+function achievementRewards(achievementId, alreadyAvailable = []) {
+  return Object.entries(cosmeticOptions).flatMap(([slot,choices])=>choices.filter(choice=>
+    !choice.legacy && choice.requires===achievementId && !alreadyAvailable.includes(choice.id))
+    .map(choice=>`${cosmeticSlotLabels[slot]} · ${choice.title}`));
+}
+
+function raceUnlockCards(record, newCars) {
+  const cards=newCars.map(car=>({
+    type:"car",title:car.name,
+    detail:car.unlockEvent==="getawayPursuit" ?
+      "You spotted the police pursuit beside the rail yard." :
+      `You reached ${distanceLabel(car.unlockDistance)} in a run.`,
+    rewards:["Available in Car Select"]
+  }));
+  if (!record) return cards;
+  const badge=document.createElement("canvas");
+  for (const entry of achievementCatalog) {
+    if (record.startAchievements.has(entry.id) || !achievementEarned(entry.id)) continue;
+    renderAchievementBadge(badge,entry.id);
+    cards.push({
+      type:"achievement",title:entry.title,detail:entry.goal,art:badge.toDataURL(),
+      rewards:achievementRewards(entry.id,settings.progression.legacyFinishes)
+    });
+  }
+  return cards;
 }
 
 function cosmeticChoice(slot, id) {
@@ -13481,7 +13733,8 @@ function beginRaceProgress(run) {
   const bestDistance = settings.progression.stats.bestDistance;
   return {source:run,distance:0,bend:run.bendIndex,bendClean:true,kisses:0,nearMisses:0,day:raceCalendarDay(),
     bendDrift:0,bendWetDrift:0,cleanDrifts:0,cleanWetDrifts:0,drift:newRunDriftStats(),
-    freightPasses:0,patrolClears:0,scanIn:0,saveIn:2,startBestDistance:bestDistance,scannedDistance:bestDistance};
+    freightPasses:0,patrolClears:0,scanIn:0,saveIn:2,startBestDistance:bestDistance,scannedDistance:bestDistance,
+    startAchievements:new Set(settings.progression.earned)};
 }
 
 function recordFinishDays(record) {
@@ -17157,7 +17410,8 @@ const recordCrowdModels = [
 ];
 
 
-const getawayPursuitDistricts = new Set(["rail","roofs","flyovers"]);
+const getawayPursuitSection = districtRoute.indexOf("rail");
+const getawayPursuitStart = getawayPursuitSection*DISTRICT_SIZE+56;
 const getawayPursuitLength = 208;
 const getawayPursuitFormation = [
   {gap:0,offset:-.41},{gap:6.7,offset:.46},{gap:14.2,offset:-.37},{gap:21.7,offset:.42}
@@ -17165,39 +17419,15 @@ const getawayPursuitFormation = [
 const getawayPursuitRuns = new WeakMap();
 const getawayPursuitModels = new WeakMap();
 
-function getawayPursuitSlot(section,seed) {
-  if (section<0 || !getawayPursuitDistricts.has(districtRoute[section%districtRoute.length])) return null;
-  // Hash the route seed and section independently of traffic and simulation RNG.
-  let chance=Math.imul(section+1,0x9e3779b1)^(seed>>>0);
+function getawayPursuitAt(distance,seed,lookahead=0) {
+  const start=getawayPursuitStart, end=start+getawayPursuitLength;
+  if (distance>=end || distance+Math.max(0,lookahead)<start) return null;
+  // Roll once from the run seed. The first rail yard is open here, past its overpass.
+  let chance=Math.imul(getawayPursuitSection+1,0x9e3779b1)^(seed>>>0);
   chance=Math.imul(chance^(chance>>>16),0x21f0aaad);
   chance=Math.imul(chance^(chance>>>15),0x735a2d97);
   chance=(chance^(chance>>>15))>>>0;
-  if (chance%20!==0) return null;
-
-  const origin=section*DISTRICT_SIZE;
-  for (const offset of [56,68,80,92,104,8,20,32,44]) {
-    const start=origin+offset, end=start+getawayPursuitLength;
-    let clear=true;
-    for (let station=start;station<end;station+=ROAD_TILE) {
-      if (roofed(station,seed) || roofed(station+ROAD_TILE/2,seed)) {
-        clear=false;
-        break;
-      }
-    }
-    if (clear) return {start,end,side:(chance&32) ? -1 : 1,variant:chance>>>8,seed};
-  }
-  return null;
-}
-
-function getawayPursuitAt(distance,seed,lookahead=0) {
-  if (distance+lookahead<0) return null;
-  const first=Math.floor(Math.max(0,distance)/DISTRICT_SIZE);
-  const last=Math.floor((distance+Math.max(0,lookahead))/DISTRICT_SIZE);
-  for (let section=first;section<=last;section++) {
-    const event=getawayPursuitSlot(section,seed);
-    if (event && distance<event.end && distance+lookahead>=event.start) return event;
-  }
-  return null;
+  return chance%10===0 ? {start,end,side:(chance&32) ? -1 : 1,variant:chance>>>8,seed} : null;
 }
 
 function getawayPursuitWallHeight(event,station) {
@@ -19116,7 +19346,7 @@ function drawShowroomVehicle(model) {
 
 
 const garageExperience = (() => {
-  const slots = {paint:"Paint", wheels:"Wheels", glow:"Underglow", livery:"Livery", plate:"Plate"};
+  const slots = cosmeticSlotLabels;
   const fleets = {street:"Street", custom:"Custom", special:"Specials"};
   const fleetOf = index => garages[index].garagePage ?? "street";
   const carOrder = Object.keys(fleets).flatMap(fleet=>garages.map((_,index)=>index)
@@ -19458,16 +19688,6 @@ const garageExperience = (() => {
     ui.parts.scrollTop = scroll;
     if (options.focusColor) focus?.scrollIntoView({block:"nearest",inline:"nearest"});
     focus?.focus({preventScroll:true});
-  }
-
-  function achievementRewards(achievementId) {
-    const rewards = [];
-    for (const [slot, label] of Object.entries(slots)) {
-      for (const option of cosmeticOptions[slot] || []) {
-        if (!option.legacy && option.requires === achievementId) rewards.push(`${label} · ${option.title}`);
-      }
-    }
-    return rewards;
   }
 
   function achievementRow(entry) {
@@ -20419,6 +20639,126 @@ function prepareLeaderboardEntry(replay) {
 }
 
 
+const resultsUnlocks = (() => {
+  const dialog = document.getElementById("resultsUnlockDialog");
+  const content = document.getElementById("resultsUnlockContent");
+  const heading = document.getElementById("resultsUnlockTitle");
+  const type = document.getElementById("resultsUnlockType");
+  const name = document.getElementById("resultsUnlockName");
+  const detail = document.getElementById("resultsUnlockDetail");
+  const artwork = document.getElementById("resultsUnlockArt");
+  const rewards = document.getElementById("resultsUnlockRewards");
+  const nav = document.getElementById("resultsUnlockNav");
+  const previous = document.getElementById("resultsUnlockPrevious");
+  const next = document.getElementById("resultsUnlockNext");
+  const count = document.getElementById("resultsUnlockCount");
+  const announcement = document.getElementById("resultsUnlockAnnouncement");
+  let cards = [];
+  let index = 0;
+  let startingFocus;
+  let gesture;
+
+  function draw(announce = false) {
+    const entry = cards[index];
+    const car = entry.type === "car";
+    const hasArt = Boolean(entry.art);
+    heading.textContent = cards.length === 1 ? "New unlock" : "New unlocks";
+    content.dataset.type = entry.type;
+    content.classList.toggle("has-art",hasArt);
+    artwork.hidden = !hasArt;
+    if (hasArt) artwork.src = entry.art;
+    else artwork.removeAttribute("src");
+    type.textContent = car ? "Car unlocked" : "Achievement earned";
+    name.textContent = entry.title;
+    detail.textContent = entry.detail;
+    rewards.replaceChildren(...(entry.rewards ?? []).map(reward => {
+      const item = document.createElement("li");
+      item.textContent = reward;
+      return item;
+    }));
+    rewards.hidden = !rewards.childElementCount;
+    nav.hidden = cards.length < 2;
+    const position = `${index + 1} / ${cards.length}`;
+    count.textContent = position;
+    previous.setAttribute("aria-disabled",String(index === 0));
+    next.setAttribute("aria-disabled",String(index === cards.length - 1));
+    if (announce) announcement.textContent = `${type.textContent}. ${entry.title}, ${index + 1} of ${cards.length}.`;
+  }
+
+  function move(offset) {
+    const destination = index + offset;
+    if (destination < 0 || destination >= cards.length) return;
+    index = destination;
+    draw(true);
+  }
+
+  function dismiss() {
+    if (!dialog.open) return;
+    dialog.close();
+    gesture = null;
+    if (startingFocus instanceof HTMLElement && startingFocus.getClientRects().length) {
+      startingFocus.focus({preventScroll:true});
+    }
+    startingFocus = null;
+  }
+
+  function show(entries) {
+    if (!entries.length) return;
+    cards = entries;
+    index = 0;
+    gesture = null;
+    announcement.textContent = "";
+    dialog.toggleAttribute("data-reduced-motion",typeof motionReduced === "function" && motionReduced());
+    draw();
+    if (!dialog.open) {
+      startingFocus = document.activeElement;
+      dialog.showModal();
+    }
+    name.focus({preventScroll:true});
+  }
+
+  document.getElementById("resultsUnlockClose").addEventListener("click",dismiss);
+  previous.addEventListener("click",()=>move(-1));
+  next.addEventListener("click",()=>move(1));
+  dialog.addEventListener("cancel",event=>{
+    event.preventDefault();
+    dismiss();
+  });
+  dialog.addEventListener("keydown",event=>{
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    if (!event.repeat) move(event.key === "ArrowLeft" ? -1 : 1);
+  });
+  function swipeDistance(touches) {
+    const touch = Array.from(touches).find(item=>item.identifier === gesture?.id);
+    if (!touch) return 0;
+    const x = touch.clientX - gesture.x, y = touch.clientY - gesture.y;
+    return Math.abs(x) > Math.abs(y) * 1.3 ? x : 0;
+  }
+
+  content.addEventListener("touchstart",event=>{
+    gesture = null;
+    if (event.touches.length !== 1 || cards.length < 2) return;
+    const {identifier,clientX,clientY} = event.touches[0];
+    gesture = {id:identifier,x:clientX,y:clientY};
+  },{passive:true});
+  content.addEventListener("touchmove",event=>{
+    // Claim horizontal swipes before the browser can suppress the next tap as part of a fling.
+    if (Math.abs(swipeDistance(event.changedTouches)) > 10 && event.cancelable) event.preventDefault();
+  },{passive:false});
+  content.addEventListener("touchend",event=>{
+    const x = swipeDistance(event.changedTouches);
+    gesture = null;
+    if (Math.abs(x) < 42) return;
+    if (event.cancelable) event.preventDefault();
+    move(x < 0 ? 1 : -1);
+  });
+  content.addEventListener("touchcancel",()=>{ gesture = null; });
+
+  return {show,dismiss,isOpen:()=>dialog.open};
+})();
+
+
 const kowanRealRoadLesson = {
   title: "Opening Bends",
   seed: 0x4b6f7761,
@@ -21008,6 +21348,7 @@ function clearDrivingSelection() {
 }
 
 function setMode(next) {
+  if (next !== "wrecked" && resultsUnlocks.isOpen()) resultsUnlocks.dismiss();
   mode = next;
   game.dataset.mode = next;
   clearDrivingSelection();
@@ -21156,6 +21497,7 @@ function showWreck() {
   syncRaceProgress(raceProgress,true);
   const newCars = raceProgress ? carsUnlockedSince(raceProgress.startBestDistance) : [];
   if (run.getawayUnlockedAt!==undefined) newCars.unshift(garages.find(car=>car.unlockEvent==="getawayPursuit"));
+  const unlockCards=raceUnlockCards(raceProgress,newCars);
   const drift = raceProgress?.drift ?? newRunDriftStats();
   raceProgress = null;
   const score = runScore(run);
@@ -21193,6 +21535,7 @@ function showWreck() {
   rankedCapture = null;
   const saveScore = id("leaderboardPost");
   (saveScore.hidden ? id("retry") : saveScore).focus({preventScroll:true});
+  resultsUnlocks.show(unlockCards);
 }
 
 function checkGetawayPursuit() {
@@ -21314,7 +21657,8 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
 }
 
 window.addEventListener("keydown", event => {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.("dialog")) return;
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || resultsUnlocks.isOpen() ||
+      event.target.closest?.("dialog")) return;
   if (mode === "settings") {
     if (event.code === "Escape" && !event.repeat) {
       event.preventDefault();
