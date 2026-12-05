@@ -18,9 +18,16 @@ const localBindingConfig = {
   ratelimits: [
     { name: "REVIEW_RATE_LIMITER", namespace_id: "1001", simple: { limit: 5, period: 60 as const } },
     { name: "THUMB_DRIFT_SCORE_LIMITER", namespace_id: "1002", simple: { limit: 8, period: 60 as const } },
+    { name: "KOWAN_FEEDBACK_LIMITER", namespace_id: "1003", simple: { limit: 4, period: 60 as const } },
   ],
-  durable_objects: { bindings: [{ name: "THUMB_DRIFT_SCORES", class_name: "ThumbDriftScores" }] },
-  migrations: [{ tag: "thumb-drift-scores-v1", new_sqlite_classes: ["ThumbDriftScores"] }],
+  durable_objects: { bindings: [
+    { name: "THUMB_DRIFT_SCORES", class_name: "ThumbDriftScores" },
+    { name: "KOWAN_FEEDBACK", class_name: "KowanFeedback" },
+  ] },
+  migrations: [
+    { tag: "thumb-drift-scores-v1", new_sqlite_classes: ["ThumbDriftScores"] },
+    { tag: "kowan-feedback-v1", new_sqlite_classes: ["KowanFeedback"] },
+  ],
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [

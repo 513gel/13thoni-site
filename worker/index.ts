@@ -1,9 +1,11 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
-import { handleThumbDriftScores } from "./thumb-drift-scores";
+import { DAILY_DRIFT_PATH, EXPRESSWAY_PATH, handleThumbDriftScores } from "./thumb-drift-scores";
+import { KOWAN_FEEDBACK_PATH, handleKowanFeedback } from "./thumb-drift-feedback";
 import { SHOP_BRIEF_PATH, shopBrief } from "./shop-brief";
 export { ThumbDriftScores } from "./thumb-drift-scores";
+export { KowanFeedback } from "./thumb-drift-feedback";
 
 interface Env {
   ASSETS: Fetcher;
@@ -12,6 +14,9 @@ interface Env {
   REVIEW_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   THUMB_DRIFT_SCORES?: DurableObjectNamespace;
   THUMB_DRIFT_SCORE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  KOWAN_FEEDBACK?: DurableObjectNamespace;
+  KOWAN_FEEDBACK_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  KOWAN_FEEDBACK_INBOX_TOKEN?: string;
   DB: D1Database;
   IMAGES: {
     input(stream: ReadableStream): {
@@ -79,8 +84,12 @@ const worker = {
       return shopBrief(request, env.ASSETS);
     }
 
-    if (url.pathname === "/thumb-drift/api/scores") {
+    if (url.pathname === "/thumb-drift/api/scores" || url.pathname === DAILY_DRIFT_PATH || url.pathname === EXPRESSWAY_PATH) {
       return handleThumbDriftScores(request, env.THUMB_DRIFT_SCORES, env.THUMB_DRIFT_SCORE_LIMITER);
+    }
+
+    if (url.pathname === KOWAN_FEEDBACK_PATH) {
+      return handleKowanFeedback(request, env.KOWAN_FEEDBACK, env.KOWAN_FEEDBACK_LIMITER, env.KOWAN_FEEDBACK_INBOX_TOKEN);
     }
 
     if (url.pathname === "/api/review-unlock") {
