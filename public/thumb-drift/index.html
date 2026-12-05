@@ -5831,24 +5831,36 @@ function buildLooseChangeParts(g) {
 }
 
 const looseChangePaper = ["#c6dba1","#a0c087","#d7ddb0","#a2bc8d"];
+const looseChangePeelTime = .17;
 
 function spillLooseChangeBill(state,run,burst) {
   if (state.bills.length>=30) return;
   const seed=(run.seed%16777216)*.038+state.billSerial++*7.13;
   const noise=i=>hash(seed+i*3.97);
-  const z=-2.18-noise(1)*.10, x=(noise(2)-.5)*1.12;
-  const c=Math.cos(run.yaw), s=Math.sin(run.yaw);
   state.bills.push({
-    d:run.distance+z*c-x*s,
-    x:run.lateral+x*c+z*s,
-    y:1.07+noise(3)*.20, age:0, life:.77+noise(4)*.33,
-    forward:run.speed*(.72+noise(5)*.16)-1.5,
-    across:((noise(6)-.5)*(burst ? 5.6 : 2.9))+run.sideSpeed*.18,
-    up:.46+noise(7)*(burst ? 1.82 : .92),
+    age:0, life:.69+noise(4)*.27,
+    sourceX:mix(-.31,.49,noise(2)), spread:(noise(6)-.5)*(burst ? .61 : .42),
+    back:.57+noise(1)*.16, rise:(burst ? .58 : .44)+noise(3)*.22,
+    slip:4.3+noise(5)*3, up:.28+noise(7)*(burst ? 1.42 : .96),
     angle:noise(8)*Math.PI*2, spin:(noise(9)-.5)*9,
     flutter:noise(10)*Math.PI*2, size:.142+noise(11)*.122,
     paper:looseChangePaper[Math.floor(noise(12)*looseChangePaper.length)]
   });
+}
+
+function looseChangeBillPeel(bill,trunk,car) {
+  const progress=clamp(bill.age/looseChangePeelTime,0,1);
+  const x=bill.sourceX+bill.spread*progress;
+  const {pitch,roll}=trunk;
+  // Measure the underside of the hinged lid at its back edge.
+  const lidUp=1.166-looseChangeHinge[1], lidBack=-2.276-looseChangeHinge[2];
+  const rear=looseChangeHinge[2]+lidUp*Math.sin(pitch)+lidBack*Math.cos(pitch);
+  const lip=looseChangeHinge[1]+(lidUp*Math.cos(pitch)-lidBack*Math.sin(pitch))*Math.cos(roll)+x*Math.sin(roll);
+  const mouth=mix(.939,Math.max(.975,lip-.014),.58);
+  const z=rear+.044-bill.back*progress;
+  const y=mouth+bill.rise*smooth(.12,.95,progress);
+  const [px,py,pz]=point(car,x,y+.02,z);
+  return {x:px,y:py+(px-car.x)*car.gradeX+(pz-car.z)*car.gradeZ,z:pz,s:car.s,c:car.c};
 }
 
 function stepLooseChange(state,run,dt) {
@@ -5877,39 +5889,49 @@ function stepLooseChange(state,run,dt) {
     state.billCarry--;
     spillLooseChangeBill(state,run,false);
   }
+  let car,route;
   for (let i=state.bills.length-1;i>=0;i--) {
     const bill=state.bills[i];
     bill.age+=dt;
-    bill.d+=bill.forward*dt;
-    bill.x+=bill.across*dt;
-    bill.y=Math.max(.10,bill.y+(bill.up+Math.sin(bill.age*11+bill.flutter)*.26)*dt);
-    bill.forward*=1-.75*dt;
-    bill.up-=1.43*dt;
-    const edge=HALF_ROAD-.21;
-    if (Math.abs(bill.x)>edge) {
-      bill.x=Math.sign(bill.x)*edge;
-      bill.across*=-.45;
+    if (bill.age>=bill.life) {
+      state.bills.splice(i,1);
+      continue;
     }
-    if (bill.age>bill.life || bill.d<run.distance-7.3) state.bills.splice(i,1);
+    if (bill.flight) {
+      bill.flight.x+=bill.vx*dt;
+      bill.flight.y+=(bill.up+Math.sin(bill.age*11+bill.flutter)*.19)*dt;
+      bill.flight.z+=bill.vz*dt;
+      bill.vx*=1-.69*dt;
+      bill.vz*=1-.69*dt;
+      bill.up-=2.8*dt;
+    } else if (bill.age>=looseChangePeelTime) {
+      route ??= frameAt(run.course,run.distance);
+      car ??= roadVehiclePose(run,route,route.heading+run.yaw);
+      bill.flight=looseChangeBillPeel(bill,state.parts.trunk,car);
+      const escape=bill.spread/looseChangePeelTime;
+      bill.vx=(speed-bill.slip)*route.s + lateral*route.c + escape*car.c;
+      bill.vz=(speed-bill.slip)*route.c - lateral*route.s - escape*car.s;
+      bill.up+=speed*car.alongGrade;
+    }
   }
 }
 
-function drawLooseChangeBills(mesh,state,run) {
-  if (!state.bills?.length || !run.course) return;
+function drawLooseChangeBills(mesh,state,car) {
+  if (!state.bills?.length) return;
   for (const bill of state.bills) {
-    const behind=run.distance-bill.d;
-    if (behind>7.1 || !run.course.frames.length || bill.d<run.course.firstFrame) continue;
-    const opacity=(Math.min(1,bill.age*28))*(1-smooth(5.75,7.15,behind))*(1-smooth(.68,1,bill.age/bill.life));
+    const frame=bill.flight ?? looseChangeBillPeel(bill,state.parts.trunk,car);
+    const behind=(car.x-frame.x)*car.s+(car.z-frame.z)*car.c;
+    const opacity=smooth(0,.045,bill.age)*(1-smooth(5.4,7.0,behind))*(1-smooth(.62,1,bill.age/bill.life));
     if (opacity<=.015) continue;
-    const frame=frameAt(run.course,bill.d);
     const a=bill.angle+bill.spin*bill.age;
     const wobble=bill.flutter+bill.age*13;
     const wave=Math.sin(wobble)*.38;
     const cp=Math.cos(a), sp=Math.sin(a);
     const c=Math.cos(bill.flutter*.63), s=Math.sin(bill.flutter*.63);
+    const size=bill.size*mix(.64,1,smooth(0,looseChangePeelTime,bill.age));
     const vertex=(u,v,front=0)=>{
-      const x=u*bill.size, y=v*bill.size*.57;
-      return point(frame,bill.x+x*c-y*sp*s,bill.y+y*cp+wave*x*x/bill.size+front,bill.size*.11+x*s+y*sp*c);
+      const x=u*size, y=v*size*.57;
+      return point(frame,x*c-y*sp*s,y*cp+wave*x*x/size+front,x*s+y*sp*c);
     };
     face(mesh,[vertex(-.50,-.50),vertex(.50,-.50),vertex(.50,.50),vertex(-.50,.50)],
       bill.paper,MAT.solid,{alpha:opacity,emit:.08});
@@ -17832,7 +17854,7 @@ function streamWorld(course,distance,adRotation,viewRange) {
   drawnCourse = course;
 }
 
-function drawEffects(car, cam, eye, run, time, wet, glow, gimmick) {
+function drawEffects(car, cam, eye, run, time, wet, glow) {
   const mesh = [];
   const opacity = run.wreck ? .26 : .44;
   if (!car.airborne) {
@@ -17881,7 +17903,11 @@ function drawEffects(car, cam, eye, run, time, wet, glow, gimmick) {
       }
     }
   }
-  if (!reduced && gimmick) gimmick.spec.drawEffects?.(mesh,gimmick,run);
+  drawTranslucentEffects(mesh,eye);
+}
+
+function drawTranslucentEffects(mesh,eye) {
+  if (!mesh.length) return;
   useMesh(effects);
   localizeVertices(mesh,eye[0],eye[2]);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
@@ -17891,6 +17917,14 @@ function drawEffects(car, cam, eye, run, time, wet, glow, gimmick) {
   gl.drawArrays(gl.TRIANGLES,0,mesh.length/VERTEX_SIZE);
   gl.depthMask(true);
   gl.disable(gl.BLEND);
+}
+
+function roadVehiclePose(run,route,turn) {
+  const [x,y,z]=point(route,run.lateral,0);
+  const flight=basculeFlightPose(run);
+  const grade=flight?.grade ?? route.grade;
+  return {x,y:flight?.y ?? y,z,s:Math.sin(turn),c:Math.cos(turn),
+    airborne:Boolean(flight),alongGrade:grade*Math.cos(turn-route.heading),gradeX:grade*route.s,gradeZ:grade*route.c};
 }
 
 function dockChaseEye(run,aim,portrait) {
@@ -17932,12 +17966,8 @@ function drawWorld(run, carIndex, preview, time) {
     const viewRange=portrait ? ROAD_VIEW_RANGE.portrait : ROAD_VIEW_RANGE.wide;
     streamWorld(course,distance,seed,viewRange);
     const route = frameAt(course,distance);
-    const vehicle = point(route,lateral,0);
-    const flight=basculeFlightPose(run);
-    const carGrade=flight?.grade ?? route.grade;
     turn = route.heading + run.yaw;
-    car = {x:vehicle[0],y:flight?.y ?? vehicle[1],z:vehicle[2],s:Math.sin(turn),c:Math.cos(turn),
-      airborne:Boolean(flight),alongGrade:carGrade*Math.cos(turn-route.heading),gradeX:carGrade*route.s,gradeZ:carGrade*route.c};
+    car = roadVehiclePose(run,route,turn);
     const pace=smooth(22,83,run.speed);
     const focusDistance = distance+mix(7,22,pace);
     const focus = frameAt(course,focusDistance);
@@ -18051,7 +18081,7 @@ function drawWorld(run, carIndex, preview, time) {
   const coupe = coupes[carIndex];
   const activeGimmick = !reduced && coupe.gimmick ? gimmickRuns.get(run) : null;
   const gimmick = activeGimmick?.spec===coupe.gimmick?.spec ? activeGimmick : null;
-  drawEffects(car,cam,eye,run,time,wet,glow,gimmick);
+  drawEffects(car,cam,eye,run,time,wet,glow);
   gl.uniform3f(u.uObject,car.x-eye[0],car.y+.02,car.z-eye[2]);
   gl.uniform2f(u.uTurn,car.c,car.s);
   gl.uniform2f(u.uGrade,car.gradeX,car.gradeZ);
@@ -18076,6 +18106,14 @@ function drawWorld(run, carIndex, preview, time) {
     gl.uniform2f(u.uTurn,Math.cos(turn+turretYaw),Math.sin(turn+turretYaw));
     useMesh(coupe.turret);
     gl.drawArrays(gl.TRIANGLES,0,coupe.turret.count);
+  }
+  if (gimmick?.spec.drawEffects) {
+    const trail=[];
+    gimmick.spec.drawEffects(trail,gimmick,car);
+    gl.uniform3f(u.uObject,0,0,0);
+    gl.uniform2f(u.uTurn,1,0);
+    gl.uniform2f(u.uGrade,0,0);
+    drawTranslucentEffects(trail,eye);
   }
   if (coupe.gigglesWindow) drawGigglesChicken(run,eye,cam,u,reduced);
 }
