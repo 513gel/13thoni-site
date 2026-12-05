@@ -4975,7 +4975,7 @@ const raiderMarkR = {
   body:"#668490", top:"#8ca5aa", shade:"#45606d", sill:"#2a2931", glass:"#3e515a", stripe:"#b2c1bf",
   handling:{speed:-4.1,response:.88,rain:1.065,weight:1.20,power:.996},
   build:buildRaiderMarkR,
-  plateMounts:{rear:[-2.357,.467,-.595,.46],front:[2.366,.478,0,.48]}
+  plateMounts:{rear:[-2.384,.540,-.617,.46],front:[2.364,.569,0,.48]}
 };
 
 function raiderBlock(mesh,x1,x2,y1,y2,z1,z2,color,material=MAT.enamel) {
@@ -4983,12 +4983,12 @@ function raiderBlock(mesh,x1,x2,y1,y2,z1,z2,color,material=MAT.enamel) {
 }
 
 function raiderCabinPoint(along,across,height) {
-  const bottomWidth=.945;
-  const topWidth=mix(.855,.838,along);
-  const baseY=mix(1.126,1.142,along);
-  const roofY=mix(1.920,1.964,along)+.039*(1-across*across);
+  const bottomWidth=mix(.980,.998,along);
+  const topWidth=mix(.901,.920,along);
+  const baseY=mix(1.221,1.294,along);
+  const roofY=mix(2.036,2.131,along)+.041*(1-across*across);
   return [mix(bottomWidth,topWidth,height)*across,mix(baseY,roofY,height),
-    mix(mix(-2.185,1.013,along),mix(-1.808,.635,along),height)];
+    mix(mix(-2.214,1.024,along),mix(-1.869,.808,along),height)];
 }
 
 function raiderClothPanel(mesh,columns,rows,point,glass,windows,cloth) {
@@ -5086,46 +5086,162 @@ function raiderSoftTop(mesh,g) {
   }
 }
 
-function raiderFlare(mesh,side,z,tire) {
-  const shape=[[-.570,-.15],[-.55,.15],[-.402,.401],[-.245,.473],[.245,.473],[.402,.401],[.55,.15],[.570,-.15]];
-  const profile=(local,index,width)=>[side*width,tire+local[index][1],z+local[index][0]];
-  const inner=shape.map(([depth,y])=>[depth*.84,y>.19 ? y-.051 : y]);
-  for(let i=0;i<shape.length-1;i++) {
-    const top=[profile(shape,i,1.009),profile(shape,i+1,1.009),profile(shape,i+1,1.122),profile(shape,i,1.122)];
-    face(mesh,top,i===3 ? "#55535b" : "#45434d",MAT.enamel);
-    face(mesh,[top[3],top[2],profile(inner,i+1,1.122),profile(inner,i,1.122)],"#37353f",MAT.enamel);
+function raiderFender(mesh,side,z,tire) {
+  const outer=[[-.610,-.19],[-.592,.20],[-.465,.418],[-.285,.574],[.285,.574],[.465,.418],[.592,.20],[.610,-.19]];
+  const inner=[[-.511,-.18],[-.498,.151],[-.391,.315],[-.241,.468],[.241,.468],[.391,.315],[.498,.151],[.511,-.18]];
+  const profile=(offsets,index,width)=>[side*width,tire+offsets[index][1],z+offsets[index][0]];
+  for (let i=0;i<outer.length-1;i++) {
+    const front=profile(outer,i,1.154), next=profile(outer,i+1,1.154);
+    face(mesh,[profile(outer,i,1.025),profile(outer,i+1,1.025),next,front],"#45454d",MAT.enamel);
+    face(mesh,[front,next,profile(inner,i+1,1.158),profile(inner,i,1.158)],
+      i===3 ? "#37373e" : "#303038",MAT.enamel);
+    face(mesh,[profile(inner,i,1.158),profile(inner,i+1,1.158),profile(inner,i+1,.989),profile(inner,i,.989)],
+      "#26262f",MAT.tire);
   }
+  for (const index of [0,outer.length-1]) {
+    face(mesh,[profile(outer,index,1.025),profile(outer,index,1.154),
+      profile(inner,index,1.158),profile(inner,index,.989)],"#35353d",MAT.enamel);
+  }
+}
+
+function raiderTread(mesh,side,z,tire) {
   const start=mesh.length;
-  const lug=(r,a,x)=>[side*x,tire+Math.cos(a)*r,z+Math.sin(a)*r];
-  for(let i=0;i<12;i++) {
-    const angle=(i+.5)*Math.PI/6, half=Math.PI/20;
-    const a=angle-half,b=angle+half;
-    face(mesh,[lug(tire*.939,a,1.101),lug(tire*.939,b,1.101),lug(tire*.982,b,1.073),lug(tire*.982,a,1.073)],
-      i%2 ? "#37343d" : "#423f49",MAT.tire);
+  const lug=(radius,angle,x)=>[side*x,tire+Math.cos(angle)*radius,z+Math.sin(angle)*radius];
+  for (let i=0;i<12;i++) {
+    const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+    const cut=(b-a)*.17;
+    const shoulder=[lug(tire*.947,a+cut,1.137),lug(tire*.947,b-cut,1.137),
+      lug(tire*.985,b-cut,1.131),lug(tire*.985,a+cut,1.131)];
+    face(mesh,shoulder,i%2 ? "#4d4b50" : "#424048",MAT.tire);
+    face(mesh,[shoulder[3],shoulder[2],lug(tire*.981,b-cut,1.064),lug(tire*.981,a+cut,1.064)],
+      "#514f54",MAT.tire);
   }
   markRollingWheel(mesh,start,z,tire,tire);
 }
 
-function raiderHeadlight(mesh,x,y,z) {
-  const lens=(radius,angle,depth)=>[x+radius*Math.cos(angle),y+radius*Math.sin(angle),depth];
-  for (let segment=0;segment<16;segment++) {
-    const a=segment*Math.PI/8,b=(segment+1)*Math.PI/8;
-    face(mesh,[lens(.202,a,z-.024),lens(.202,b,z-.024),lens(.172,b,z),lens(.172,a,z)],
-      "#504d56",MAT.steel);
-    face(mesh,[lens(.167,a,z+.003),lens(.167,b,z+.003),lens(.124,b,z+.004),lens(.124,a,z+.004)],
-      "#e0ede8",MAT.enamel,{emit:.95});
-    face(mesh,[[x,y,z-.002],lens(.124,a,z+.004),lens(.124,b,z+.004)],"#282c38",MAT.enamel);
-  }
-  for (const offset of [-.044,.036]) {
-    cross(mesh,localFrame(z+.008),x-.093,x+.093,y+offset,y+offset+.019,"#e0e9d9",MAT.enamel,{emit:.54});
+function raiderRaiseBody(mesh) {
+  const axles=wheelAxlesByMesh.get(mesh);
+  for(let i=0;i<mesh.length;i+=VERTEX_SIZE) {
+    const wheel=axles[Math.floor(mesh[i+9]/256)-1];
+    if (!wheel) {
+      mesh[i+1]+=.104;
+      continue;
+    }
+    const dy=mesh[i+1]-wheel.y,dz=mesh[i+2]-wheel.z;
+    // Inset the alloy rims and resize the matching sidewall edges.
+    if (Math.hypot(dy,dz)<wheel.radius*.68) {
+      const scale=.535/.65;
+      mesh[i+1]=wheel.y+dy*scale;
+      mesh[i+2]=wheel.z+dz*scale;
+    }
   }
 }
 
+function raiderHeadlight(mesh,x,y,z) {
+  const side=Math.sign(x);
+  const lens=(radius,angle,depth)=>[x+radius*Math.cos(angle),y+radius*Math.sin(angle),depth];
+  for (let segment=0;segment<16;segment++) {
+    const a=segment*Math.PI/8,b=(segment+1)*Math.PI/8;
+    face(mesh,[lens(.204,a,z-.017),lens(.204,b,z-.017),lens(.182,b,z),lens(.182,a,z)],
+      "#4b4c58",MAT.steel);
+    face(mesh,[lens(.177,a,z+.004),lens(.177,b,z+.004),lens(.136,b,z+.004),lens(.136,a,z+.004)],
+      "#e3f2e9",MAT.enamel,{emit:1.01});
+    face(mesh,[[x,y,z-.002],lens(.136,a,z+.004),lens(.136,b,z+.004)],"#242a35",MAT.enamel);
+  }
+  cross(mesh,localFrame(z+.011),x+side*.101,side*.540,y-.024,y+.024,
+    "#eff1da",MAT.enamel,{emit:.92});
+}
+
+function raiderGrille(mesh,nose,g) {
+  const front=nose+.031;
+  const border=[[-1.028,.895],[-.991,.852],[.991,.852],[1.028,.895],
+    [1.028,1.234],[.991,1.274],[-.991,1.274],[-1.028,1.234]];
+  const frame=(x,y,z)=>[x,y,z];
+  for(let i=0;i<border.length;i++) {
+    const [ax,ay]=border[i], [bx,by]=border[(i+1)%border.length];
+    const start=frame(ax,ay,front),end=frame(bx,by,front);
+    face(mesh,[frame(ax*.979,1.062+(ay-1.062)*.94,nose-.026),
+      frame(bx*.979,1.062+(by-1.062)*.94,nose-.026),end,start],g.shade,MAT.enamel);
+    face(mesh,[start,end,frame(0,1.060,front)],"#25262f",MAT.enamel);
+  }
+  cross(mesh,localFrame(front+.006),-.533,.533,.883,1.003,"#24252c",MAT.grating);
+  cross(mesh,localFrame(front+.006),-.533,.533,1.166,1.250,"#24252c",MAT.grating);
+  cross(mesh,localFrame(front+.010),-.559,.559,1.001,1.167,"#34363e",MAT.enamel);
+  for(const x of [-.779,.779]) raiderHeadlight(mesh,x,1.083,front+.028);
+  raiderWordmark(mesh,front+.016);
+}
+
+function raiderWordmark(mesh,z) {
+  const glyphs=[
+    ["110","101","110","101","101"],
+    ["010","101","111","101","101"],
+    ["111","010","010","010","111"],
+    ["110","101","101","101","110"],
+    ["111","100","110","100","111"],
+    ["110","101","110","101","101"]
+  ];
+  const width=.146,step=.178,cell=width/3,stroke=.0255;
+  const left=-(5*step+width)/2;
+  for (const [index,glyph] of glyphs.entries()) for (const [row,bits] of glyph.entries()) {
+    // Join neighboring strokes in each row to keep the lettering solid at low render resolutions.
+    for (const match of bits.matchAll(/1+/g)) {
+      const x=left+index*step+match.index*cell,y=1.154-row*stroke;
+      cross(mesh,localFrame(z),-x-match[0].length*cell,-x,y-stroke,y,"#e7e6d8",MAT.enamel,{emit:.23});
+    }
+  }
+}
+
+function raiderHood(mesh,nose,g) {
+  for (const side of [-1,1]) {
+    const shoulder=[
+      [1.038,.598,.902,1.303,1.357],
+      [1.389,.559,.914,1.307,1.390],
+      [1.967,.573,.925,1.298,1.360],
+      [nose-.012,.634,.918,1.282,1.319]
+    ];
+    for(let i=1;i<shoulder.length;i++) {
+      const [az,ai,ao,ay,at]=shoulder[i-1], [bz,bi,bo,by,bt]=shoulder[i];
+      const first=[side*(ai+.062),at,az],last=[side*(bi+.061),bt,bz];
+      face(mesh,[[side*ai,ay,az],[side*bi,by,bz],last,first],g.shade,MAT.enamel);
+      face(mesh,[first,last,[side*bo,bt-.012,bz],[side*ao,at-.012,az]],g.top,MAT.enamel);
+      face(mesh,[[side*ao,at-.012,az],[side*bo,bt-.012,bz],
+        [side*.962,by-.014,bz],[side*.959,ay-.018,az]],g.body,MAT.enamel);
+    }
+    const [z,inner,outer,base,cap]=shoulder.at(-1);
+    face(mesh,[[side*inner,base,z],[side*.962,base-.014,z],[side*outer,cap-.012,z],
+      [side*(inner+.062),cap,z]],g.body,MAT.enamel);
+    // Corner trail sights are modeled open loops above the hood.
+    const center=side*.881;
+    raiderBlock(mesh,center-.063,center+.063,1.301,1.363,1.846,2.133,"#292a33",MAT.steel);
+    for (const z of [1.861,2.073]) {
+      raiderBlock(mesh,center-.042,center+.042,1.348,1.466,z,z+.044,"#41424a",MAT.steel);
+    }
+    raiderBlock(mesh,center-.042,center+.042,1.440,1.478,1.861,2.117,"#50515a",MAT.steel);
+    cross(mesh,localFrame(2.120),center-.042,center+.042,1.440,1.478,"#68666e",MAT.steel);
+  }
+}
+
+function raiderTailLight(mesh,x,tail) {
+  raiderBlock(mesh,x-.133,x+.133,.741,1.208,tail-.069,tail+.075,"#293039");
+  const frame=localFrame(tail-.078);
+  const lens=localFrame(tail-.086);
+  cross(mesh,frame,x-.104,x+.104,.767,1.191,"#652a37",MAT.enamel);
+  for (const [left,right,bottom,top] of [[-.101,.101,.776,.808],[-.097,.097,1.149,1.182],
+    [-.101,-.071,.808,1.149],[.071,.101,.808,1.149]]) {
+    cross(mesh,lens,x+left,x+right,bottom,top,"#fa5857",MAT.enamel,{emit:.81});
+  }
+  for (const y of [.909,1.025]) {
+    cross(mesh,lens,x-.050,x+.050,y,y+.030,"#d74549",MAT.enamel,{emit:.52});
+  }
+  cross(mesh,lens,x-.048,x+.048,.834,.883,"#ddd6c3",MAT.enamel,{emit:.23});
+}
+
 function raiderSpare(mesh) {
-  const x=.063,y=1.183,back=-2.605,front=-2.265;
-  const radius=.452;
+  const x=.045,y=1.263,back=-2.636,front=-2.294;
+  const radius=.479;
   const tire=(r,a,z)=>[x+r*Math.sin(a),y+r*Math.cos(a),z];
-  raiderBlock(mesh,-.16,.29,.99,1.34,front,front+.08,"#35333d",MAT.steel);
+  raiderBlock(mesh,-.272,.332,1.043,1.129,front,front+.052,"#484650",MAT.steel);
+  raiderBlock(mesh,-.162,.253,1.055,1.463,front-.035,front+.054,"#35333d",MAT.steel);
   for(let i=0;i<16;i++) {
     const a=i*Math.PI/8,b=(i+1)*Math.PI/8;
     face(mesh,[tire(radius,a,front),tire(radius,b,front),tire(radius,b,back+.032),tire(radius,a,back+.032)],
@@ -5144,71 +5260,59 @@ function raiderSpare(mesh) {
 
 function buildRaiderMarkR(g) {
   const mesh=[];
-  const tail=-2.21,nose=2.198,axles=[-1.419,1.412],tire=.393;
+  const tail=-2.233,nose=2.240,axles=[-1.475,1.479],tire=.441;
   groundedPrism(mesh,g,{
-    stations:[[tail,.955,1.112],[-1.848,1.016,1.14],[-.85,1.019,1.15],[.8,1.019,1.152],
-      [1.504,1.016,1.141],[1.904,.989,1.093],[nose,.902,1.065]],
-    axles,tire,wheelWidth:1.100,rim:"#a1a2a1",stockLights:false
+    stations:[[tail,.986,1.122],[-1.883,1.041,1.139],[-.85,1.044,1.150],[.84,1.044,1.175],
+      [1.016,1.047,1.188],[1.478,1.057,1.195],[1.920,1.052,1.184],[nose,1.015,1.174]],
+    axles,tire,wheelWidth:1.127,rim:"#737581",stockLights:false
   });
+  raiderRaiseBody(mesh);
   raiderSoftTop(mesh,g);
+  raiderHood(mesh,nose,g);
   for (const side of [-1,1]) {
-    for (const axle of axles) raiderFlare(mesh,side,axle,tire);
-    raiderBlock(mesh,side*1.022,side*1.091,.251,.349,-.846,.849,g.sill,MAT.grating);
-    plane(mesh,localFrame(-.88),localFrame(.84),side*1.023,1.001,1.085,g.shade,MAT.enamel);
-    for (const [start,end] of [[-1.160,-.414],[-.379,.738]]) {
-      const seam=(a,h)=>[side*(a<-.849 ? 1.023 : 1.026),h,a];
-      face(mesh,[seam(start,1.081),seam(start+.018,1.081),seam(start+.173,.378),seam(start+.153,.378)],
-        "#3a464f",MAT.enamel);
-      face(mesh,[seam(end-.017,.378),seam(end,.378),seam(end-.022,1.097),seam(end-.037,1.097)],
-        "#3a464f",MAT.enamel);
-      face(mesh,[seam(start+.159,.380),seam(end-.016,.38),seam(end-.017,.395),seam(start+.157,.395)],
-        "#3a464f",MAT.enamel);
-      raiderBlock(mesh,side*1.012,side*1.052,.961,1.018,end-.207,end-.045,g.sill);
-      plane(mesh,localFrame(end-.185),localFrame(end-.069),side*1.054,.991,1.016,"#788183",MAT.steel);
+    for (const axle of axles) {
+      raiderFender(mesh,side,axle,tire);
+      raiderTread(mesh,side,axle,tire);
     }
-    raiderBlock(mesh,side*.885,side*1.124,1.211,1.37,.657,.837,g.sill);
-    cross(mesh,localFrame(.653),side*.942,side*1.107,1.236,1.342,"#889d9e",MAT.glass,{emit:.09});
-    raiderBlock(mesh,side*.775,side*.889,1.091,1.167,1.668,1.827,g.sill,MAT.steel);
-    cross(mesh,localFrame(nose+.049),side*.783,side*.876,.740,.782,"#f6ae69",MAT.enamel,{emit:.57});
-    const lamp=side*.812;
-    raiderBlock(mesh,lamp-.123,lamp+.123,.638,1.102,tail-.067,tail+.075,g.sill);
-    groundedRearLamp(mesh,tail-.074,lamp-.092,lamp+.092,.672,1.081,"#bb313b");
-    for (const y of [.731,.846,.958]) {
-      cross(mesh,localFrame(tail-.085),lamp-.052,lamp+.056,y,y+.059,"#ff635d",MAT.enamel,{emit:.82});
+    raiderBlock(mesh,side*1.042,side*1.116,.330,.425,-.862,.862,g.sill,MAT.grating);
+    plane(mesh,localFrame(-.881),localFrame(.875),side*1.047,1.105,1.192,g.shade,MAT.enamel);
+    for (const [start,end] of [[-1.163,-.402],[-.378,.825]]) {
+      const seam=(a,h)=>[side*1.050,h,a];
+      face(mesh,[seam(start,1.194),seam(start+.018,1.194),seam(start+.173,.472),seam(start+.153,.472)],
+        "#3a464f",MAT.enamel);
+      face(mesh,[seam(end-.017,.472),seam(end,.472),seam(end-.022,1.207),seam(end-.037,1.207)],
+        "#3a464f",MAT.enamel);
+      face(mesh,[seam(start+.159,.474),seam(end-.016,.474),seam(end-.017,.490),seam(start+.157,.490)],
+        "#3a464f",MAT.enamel);
+      raiderBlock(mesh,side*1.046,side*1.084,1.068,1.125,end-.207,end-.045,g.sill);
+      plane(mesh,localFrame(end-.185),localFrame(end-.069),side*1.087,1.092,1.115,"#778184",MAT.steel);
     }
-    cross(mesh,localFrame(tail-.087),lamp-.048,lamp+.049,.69,.726,"#ecdbc4",MAT.enamel,{emit:.32});
+    raiderBlock(mesh,side*.922,side*1.151,1.338,1.522,.749,.935,g.sill);
+    cross(mesh,localFrame(.743),side*.970,side*1.134,1.381,1.489,"#889d9e",MAT.glass,{emit:.09});
+    raiderTailLight(mesh,side*.843,tail);
+    cross(mesh,localFrame(nose+.075),side*.963,side*1.023,.793,.837,"#eaaa65",MAT.enamel,{emit:.59});
+    plane(mesh,localFrame(2.173),localFrame(2.235),side*1.037,.798,.835,"#d79154",MAT.enamel,{emit:.39});
   }
-  cross(mesh,localFrame(nose+.008),-.908,.908,.656,1.067,g.body,MAT.enamel);
-  cross(mesh,localFrame(nose+.019),-.878,.878,.692,1.065,"#303039",MAT.enamel);
-  cross(mesh,localFrame(nose+.029),-.459,.459,.746,1.019,"#1f2029",MAT.grating);
-  for (const y of [.765,.865,.967]) {
-    cross(mesh,localFrame(nose+.038),-.463,.463,y,y+.033,"#70767e",MAT.steel);
-  }
-  for (const x of [-.654,.654]) raiderHeadlight(mesh,x,.879,nose+.068);
-  const badge=nose+.05;
-  face(mesh,[[-.107,.979,badge],[.105,.979,badge],[.071,.782,badge],[-.069,.782,badge]],"#343943",MAT.steel);
-  for(const [x1,x2,y1,y2] of [[-.046,-.023,.822,.936],[-.046,.031,.915,.936],[-.018,.031,.874,.893],[.018,.040,.885,.929]]) {
-    cross(mesh,localFrame(badge+.006),x1,x2,y1,y2,"#bec8c4",MAT.enamel);
-  }
-  face(mesh,[[-.017,.881,badge+.006],[.009,.881,badge+.006],[.049,.822,badge+.006],[.020,.822,badge+.006]],
-    "#bec8c4",MAT.enamel);
-  raiderBlock(mesh,-1.012,1.012,.328,.590,2.055,2.329,g.sill);
-  cross(mesh,localFrame(2.336),-.702,.702,.349,.407,"#75777d",MAT.steel);
-  cross(mesh,localFrame(2.352),-.247,.247,.380,.545,"#232632",MAT.enamel);
-  cross(mesh,localFrame(2.360),-.210,.210,.405,.552,"#ebdfbf",MAT.plateB);
-  for (const x of [-.683,.683]) {
-    cross(mesh,localFrame(2.336),x-.067,x+.067,.461,.553,"#747582",MAT.steel);
-    cross(mesh,localFrame(2.339),x-.041,x+.041,.480,.534,"#292a35",MAT.grating);
+  raiderGrille(mesh,nose,g);
+  raiderBlock(mesh,-1.073,1.073,.431,.718,2.069,2.342,g.sill);
+  cross(mesh,localFrame(2.347),-.688,.688,.439,.511,"#62646b",MAT.steel);
+  cross(mesh,localFrame(2.353),-.257,.257,.477,.655,"#20242e",MAT.enamel);
+  cross(mesh,localFrame(2.359),-.216,.216,.505,.638,"#ebdfbf",MAT.plateB);
+  for (const x of [-.703,.703]) {
+    cross(mesh,localFrame(2.350),x-.101,x+.101,.551,.655,"#545762",MAT.steel);
+    cross(mesh,localFrame(2.355),x-.068,x+.068,.575,.635,"#252936",MAT.grating);
+    raiderBlock(mesh,x-.060,x+.060,.463,.499,2.317,2.393,"#858386",MAT.steel);
   }
 
-  cross(mesh,localFrame(tail-.013),-.743,.743,.587,1.085,g.body,MAT.enamel);
-  cross(mesh,localFrame(tail-.020),-.745,.745,1.054,1.082,g.shade,MAT.enamel);
-  raiderBlock(mesh,-1.018,1.018,.316,.540,tail-.132,tail+.11,g.sill);
-  cross(mesh,localFrame(tail-.138),-.847,-.341,.361,.572,"#272631",MAT.enamel);
-  cross(mesh,localFrame(tail-.144),-.805,-.385,.396,.538,"#e8ddbe",MAT.plateB);
-  cross(mesh,localFrame(tail-.135),-.3,.66,.344,.402,"#625f68",MAT.grating);
-  raiderBlock(mesh,-.06,.18,1.540,1.690,tail-.177,tail+.005,"#413d46",MAT.steel);
-  cross(mesh,localFrame(tail-.180),-.049,.175,1.634,1.680,"#f15353",MAT.enamel,{emit:.73});
+  cross(mesh,localFrame(tail-.014),-.757,.757,.694,1.207,g.body,MAT.enamel);
+  cross(mesh,localFrame(tail-.020),-.757,.757,1.176,1.212,g.shade,MAT.enamel);
+  raiderBlock(mesh,-1.061,1.061,.403,.646,tail-.134,tail+.112,g.sill);
+  cross(mesh,localFrame(tail-.140),-.867,-.367,.441,.647,"#272631",MAT.enamel);
+  cross(mesh,localFrame(tail-.146),-.824,-.409,.473,.606,"#e8ddbe",MAT.plateB);
+  cross(mesh,localFrame(tail-.138),-.300,.680,.421,.489,"#625f68",MAT.grating);
+  raiderBlock(mesh,-.068,.194,1.633,1.834,tail-.167,tail+.010,"#413d46",MAT.steel);
+  cross(mesh,localFrame(tail-.173),-.054,.176,1.791,1.824,"#f15353",MAT.enamel,{emit:.73});
+  raiderBlock(mesh,-.515,-.328,1.128,1.178,tail-.046,tail-.009,"#343742");
   raiderSpare(mesh);
   return mesh;
 }
