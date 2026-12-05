@@ -5129,6 +5129,7 @@ const raiderMarkR = {
   body:"#668490", top:"#8ca5aa", shade:"#45606d", sill:"#2a2931", glass:"#3e515a", stripe:"#b2c1bf",
   handling:{speed:-4.1,response:.88,rain:1.065,weight:1.20,power:.996},
   build:buildRaiderMarkR,
+  chaseCamera:{back:1.05,height:.52,portraitFocalScale:.91},
   plateMounts:{rear:[-2.384,.540,-.617,.46],front:[2.364,.569,0,.48]}
 };
 
@@ -16069,6 +16070,7 @@ function drawWorld(run, carIndex, preview, time) {
   }
   const portrait = width / height < .89;
   const practice = run.training;
+  const cameraOffset = practice ? null : garages[carIndex].chaseCamera;
   const distance = run.distance;
   let car, eye, aim, turn, wet, weather;
   let chaseGrade=0;
@@ -16092,10 +16094,11 @@ function drawWorld(run, carIndex, preview, time) {
     const focusDistance = distance+mix(7,22,pace);
     const focus = frameAt(course,focusDistance);
     aim = mix(route.heading,focus.heading,.84) + run.yaw*.065;
-    const followDistance = distance-8.9-pace*(portrait ? .8 : 1.35);
+    const followDistance = distance-8.9-pace*(portrait ? .8 : 1.35)-(cameraOffset?.back ?? 0);
     const follow = frameAt(course,followDistance);
     const followRatio = portrait ? .83 : .66;
-    eye = point(follow,lateral*followRatio,2.56+pace*(portrait ? .56 : .97));
+    const eyeHeight = 2.56+pace*(portrait ? .56 : .97)+(cameraOffset?.height ?? 0);
+    eye = point(follow,lateral*followRatio,eyeHeight);
     chaseGrade = (focus.y-follow.y)/(focusDistance-followDistance);
     wet = wetAt(course,distance);
     const past = districtAt(distance-40,seed).atmosphere;
@@ -16106,7 +16109,8 @@ function drawWorld(run, carIndex, preview, time) {
   const animatedScenery = !reduced && !lowPerformanceProfile();
   const shake = reduced ? 0 : Math.sin(time*89)*run.impact*.009;
   const cam = {s:Math.sin(aim),c:Math.cos(aim)};
-  const focal = Math.min(width*(portrait ? 1.25 : .86),height*1.025);
+  const focalScale = portrait ? (cameraOffset?.portraitFocalScale ?? 1) : 1;
+  const focal = Math.min(width*(portrait ? 1.25 : .86),height*1.025)*focalScale;
   const vertical = (portrait ? .20 : .13) - chaseGrade*(2*focal/height)*.83;
   const scaleX = 2*focal/width, scaleY = 2*focal/height;
   const centerX = shake*.4, centerY = vertical+shake;
