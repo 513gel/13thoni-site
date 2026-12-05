@@ -4690,7 +4690,7 @@ const gigglesMobile = {
   name:"Giggles Mobile", garagePage:"special",
   body:"#8c2532", top:"#391b27", shade:"#541b28", sill:"#23212a", glass:"#3a414b", stripe:"#ead7ae",
   handling:{speed:-.7,response:1.04,rain:.98,weight:1.03,power:1.005},
-  build:buildGigglesMobile, mount:{x:0,y:1.72,z:-.24}, buildHead:buildGigglesHead,
+  build:buildGigglesMobile, buildWindowRider:buildGigglesWindowRider,
   plateMounts:{rear:[-2.049,.574,0,.485],front:[2.079,.462,0,.48]}
 };
 
@@ -4719,7 +4719,7 @@ function buildGigglesMobile(g) {
       [1.30,.948,.893],[1.77,.921,.805],[nose,.85,.699]],
     axles:[-1.29,1.27],tire:.318,frontTire:.304,wheelWidth:.969,rim:"#dcc39e",stockLights:false
   });
-  groundedCanopy(mesh,g,[-1.90,.806,.870],[-1.49,.684,1.55],[.42,.674,1.55],[1.16,.794,.899],2);
+  buildGigglesOpenCanopy(mesh,g);
 
   for (const side of [-1,1]) {
     const x=flank*side;
@@ -4772,17 +4772,6 @@ function buildGigglesMobile(g) {
       [side*.378,.707,2.024],[side*.247,.707,2.024]],g.stripe,MAT.enamel);
   }
 
-  const z=gigglesMobile.mount.z;
-  gigglesBox(mesh,-.513,.513,1.543,1.617,z-.474,z+.474,"#34303a",MAT.steel);
-  for (const side of [-1,1]) {
-    gigglesBox(mesh,side*.466,side*.516,1.57,1.648,z-.53,z+.53,"#a35848",MAT.steel);
-    for (const offset of [-.393,.393]) {
-      gigglesBox(mesh,side*.385,side*.438,1.612,1.646,z+offset-.036,z+offset+.036,"#cab899",MAT.steel);
-    }
-  }
-  gigglesRings(mesh,[gigglesCircle(1.606,.326,z),gigglesCircle(1.658,.285,z),
-    gigglesCircle(1.72,.235,z),gigglesCircle(1.72,0,z)],12,
-  (row,column)=>row===1 ? (column%2 ? "#77625b" : "#b39179") : "#4c4349",MAT.steel);
   return mesh;
 }
 
@@ -4947,10 +4936,8 @@ function gigglesHat(mesh) {
   gigglesBox(mesh,-.028,.081,1.036,1.079,.218,.232,"#52273a");
 }
 
-function buildGigglesHead(g) {
+function buildGigglesHead() {
   const mesh=[];
-  gigglesRings(mesh,[gigglesCircle(0,.102),gigglesCircle(.041,.120),gigglesCircle(.117,.112),
-    gigglesCircle(.144,.165)],12,(row,column)=>column%2 ? "#8e7462" : "#655054",MAT.steel);
   gigglesRings(mesh,[gigglesCircle(.119,.112),gigglesCircle(.136,.264),
     gigglesCircle(.178,.285),gigglesCircle(.224,.137)],16,
   (row,column)=>column%2 ? (row===1 ? "#d5b896" : "#ead6af") : (row===1 ? "#7a283b" : "#9f3945"));
@@ -4964,6 +4951,173 @@ function buildGigglesHead(g) {
   gigglesWig(mesh);
   gigglesHat(mesh);
   return mesh;
+}
+
+const gigglesWindowPivot = Object.freeze({x:-.785,y:1.012,z:.30});
+
+function buildGigglesOpenCanopy(mesh,g) {
+  const back=[.806,.870,-1.90], front=[.794,.899,1.16];
+  const roofBack=[.684,1.55,-1.49], roofFront=[.674,1.55,.42];
+  const windows=[[.055,.445],[.555,.945]];
+  const [openingLeft,openingRight]=windows[1], openingBottom=.15, openingTop=.82;
+  const side={paint:g.body,glass:g.glass,windows,glassRows:[openingBottom,openingTop],
+    stripe:{from:.043,to:.957,bottom:.082,top:.132,paint:g.stripe}};
+  const end={paint:g.body,glass:g.glass,windows:[[-.90,.90]],glassRows:[.12,.88]};
+  const along=cabinStops([0,1],windows.flat(),[side.stripe.from,side.stripe.to]);
+  const vertical=cabinStops([0,1],side.glassRows,end.glassRows,[side.stripe.bottom,side.stripe.top]);
+  const across=[-1,-.90,.90,1];
+  const point=(u,v,x)=>back.map((value,i)=>{
+    const position=mix(mix(value,front[i],u),mix(roofBack[i],roofFront[i],u),v);
+    return i===0 ? x*position : position;
+  });
+
+  cabinPanel(mesh,across,vertical,(x,v)=>point(0,v,x),end);
+  cabinPanel(mesh,across,vertical,(x,v)=>point(1,v,x),end);
+  cabinPanel(mesh,across,along,(x,u)=>point(u,1,x),{paint:g.top});
+  const edge=[[openingLeft,openingBottom],[openingRight,openingBottom],
+    [openingRight,openingTop],[openingLeft,openingTop]];
+  for (const flank of [-1,1]) {
+    for (let column=1;column<along.length;column++) for (let row=1;row<vertical.length;row++) {
+      const u=[along[column-1],along[column]],v=[vertical[row-1],vertical[row]];
+      if (u[0]>=openingLeft && u[1]<=openingRight && v[0]>=openingBottom && v[1]<=openingTop) continue;
+      cabinPanel(mesh,u,v,(a,b)=>point(a,b,flank),side);
+    }
+    const inside=([x,y,z],thickness)=>[x-flank*thickness,y,z];
+    for (let i=0;i<edge.length;i++) {
+      const a=point(...edge[i],flank),b=point(...edge[(i+1)%edge.length],flank);
+      face(mesh,[a,b,inside(b,.055),inside(a,.055)],i===0 ? "#544047" : "#2e2630",MAT.enamel);
+    }
+    const sillA=point(openingLeft,openingBottom,flank),sillB=point(openingRight,openingBottom,flank);
+    const pad=([x,y,z],offset)=>[x-flank*.009,y+offset,z];
+    face(mesh,[pad(sillA,.010),pad(sillB,.010),inside(pad(sillB,.016),.058),inside(pad(sillA,.016),.058)],
+      "#302830",MAT.enamel);
+  }
+
+  gigglesBox(mesh,-.761,.760,.919,1.091,.724,.876,"#322a34",MAT.enamel);
+  for (const x of [-.44,.42]) {
+    gigglesBox(mesh,x-.208,x+.208,.938,1.008,-.260,.121,"#39313a",MAT.soundPanels);
+    gigglesBox(mesh,x-.190,x+.190,.998,1.282,-.256,-.156,"#433740",MAT.soundPanels);
+    gigglesBox(mesh,x-.102,x+.102,1.264,1.368,-.243,-.172,"#312a33",MAT.enamel);
+  }
+  const steer=(angle,radius)=>[.456+Math.cos(angle)*radius,1.107+Math.sin(angle)*radius*.84,
+    .678+Math.sin(angle)*radius*.44];
+  for(let i=0;i<10;i++) {
+    const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
+    face(mesh,[steer(a,.123),steer(b,.123),steer(b,.101),steer(a,.101)],"#201e27",MAT.enamel);
+  }
+}
+
+function gigglesRiderBasis(a,b,reference) {
+  const forward=b.map((value,index)=>value-a[index]);
+  const length=Math.hypot(...forward) || 1;
+  const axis=forward.map(value=>value/length);
+  const cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  const tangent=cross(reference,axis);
+  const scale=Math.hypot(...tangent) || 1;
+  const across=tangent.map(value=>value/scale);
+  return [across,cross(axis,across)];
+}
+
+function gigglesRiderLimb(mesh,stations,palette,reference=[0,0,1],sides=8,material=MAT.enamel) {
+  const rings=stations.map(([x,y,z,width,depth],index)=>{
+    const at=[x,y,z];
+    const a=stations[Math.max(0,index-1)],b=stations[Math.min(stations.length-1,index+1)];
+    const [across,back]=gigglesRiderBasis(a,b,reference);
+    return angle=>at.map((value,i)=>value+Math.sin(angle)*width*across[i]+Math.cos(angle)*depth*back[i]);
+  });
+  gigglesRings(mesh,rings,sides,(row,column)=>palette[(row+column)%palette.length],material);
+  return rings;
+}
+
+function gigglesRiderJacket(mesh) {
+  const stations=[
+    [-.518,.850,.144,.151,.139],[-.641,1.001,.177,.196,.167],
+    [-.840,1.216,.240,.248,.180],[-1.030,1.387,.307,.256,.142],
+    [-1.081,1.447,.353,.140,.099],[-1.116,1.482,.394,.091,.082]
+  ];
+  const coat=["#40262e","#512933","#3d2931","#352632","#542c37","#342431","#62404a","#472a36"];
+  const rings=gigglesRiderLimb(mesh,stations,coat);
+  const badgeColors=["#a14243","#e2c397","#8e3b43"];
+
+  for (const [a,b] of [[-.74,-.43],[.43,.74]]) {
+    const corners=[rings[1](a),rings[2](a),rings[3](b),rings[3](b+.12)];
+    const seam=corners.map(([x,y,z])=>[x+Math.sign(a)*.006,y+.007,z+.008]);
+    face(mesh,seam,"#d4b78f",MAT.enamel);
+  }
+  // Coat tails and the large harlequin patch are legible from the chase camera.
+  for (let row=1;row<4;row++) {
+    const [low,high]=[rings[row],rings[row+1]];
+    const t=Math.PI, gap=.32+row*.08;
+    const center=(a,b)=>a.map((value,i)=>(value+b[i])*.5);
+    const left=center(low(t-gap),high(t-gap)),right=center(low(t+gap),high(t+gap));
+    const lift=([x,y,z])=>[x,y+.005,z-.012];
+    face(mesh,[lift(low(t)),lift(right),lift(high(t)),lift(left)],badgeColors[row-1],MAT.enamel);
+  }
+
+  gigglesRiderLimb(mesh,[
+    [-.961,1.367,.297,.111,.122],[-1.134,1.325,.265,.112,.110],
+    [-1.169,1.173,.210,.087,.082],[-1.087,1.046,.209,.076,.075]
+  ],["#472632","#57323c","#66323e","#392634"],[0,0,1]);
+  gigglesRiderLimb(mesh,[
+    [-.879,1.332,.345,.090,.091],[-.627,1.185,.495,.061,.071],
+    [-.494,1.118,.644,.041,.045]
+  ],["#3a2934","#4c2e39","#4f303a"],[0,1,0],6);
+}
+
+function gigglesRiderGrip(mesh) {
+  const sleeve=["#492b36","#59303a","#673946","#482e3a"];
+  gigglesRiderLimb(mesh,[
+    [-1.089,1.047,.205,.080,.078],[-1.075,1.037,.297,.076,.070],
+    [-.973,1.044,.450,.060,.063],[-.850,1.054,.579,.048,.052],
+    [-.823,1.051,.606,.044,.045]
+  ],sleeve,[0,1,0]);
+
+  const cuff=["#9d3d44","#e4c89c","#aa454c","#ecd2a6"];
+  gigglesRiderLimb(mesh,[
+    [-.858,1.054,.571,.052,.056],[-.833,1.052,.608,.049,.053]
+  ],cuff,[0,1,0]);
+  gigglesRiderLimb(mesh,[
+    [-.830,1.053,.607,.033,.038],[-.791,1.057,.632,.039,.049],
+    [-.754,1.053,.666,.032,.046],[-.740,1.050,.681,.012,.033]
+  ],["#d6b797","#efdab5","#dec29e","#bc9a83"],[0,1,0],7);
+  for (let i=0;i<4;i++) {
+    const x=-.746-i*.020,z=.651+i*.015;
+    gigglesRiderLimb(mesh,[
+      [x,1.057,z,.012,.014],[x-.018,1.049,z+.029,.011,.012],
+      [x-.039,1.014-i*.004,z+.039,.008,.009],[x-.035,.997-i*.004,z+.041,.004,.005]
+    ],["#e5c8a3","#c6a68c","#b59481"],[0,0,1],5);
+  }
+  gigglesRiderLimb(mesh,[
+    [-.789,1.063,.628,.015,.014],[-.767,1.082,.606,.013,.012],
+    [-.751,1.071,.593,.008,.009]
+  ],["#e3c6a3","#caad91"],[0,1,0],5);
+}
+
+function gigglesRiderHead(mesh) {
+  const head=buildGigglesHead();
+  const yaw=-.36, lean=.104, nod=.040;
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cl=Math.cos(lean),sl=Math.sin(lean);
+  const cn=Math.cos(nod),sn=Math.sin(nod);
+  const origin=[-1.135,1.444,.408];
+  const sideScale=.625,yScale=.641,frontScale=.624;
+  for(let i=0;i<head.length;i+=VERTEX_SIZE) {
+    const x=head[i]*sideScale,y=head[i+1]*yScale,z=head[i+2]*frontScale;
+    const xp=x*cy+z*sy, zp=z*cy-x*sy;
+    const yp=y*cn-zp*sn;
+    mesh.push(origin[0]+xp*cl-yp*sl,origin[1]+xp*sl+yp*cl,origin[2]+y*sn+zp*cn,
+      ...head.slice(i+3,i+VERTEX_SIZE));
+  }
+  gigglesRiderLimb(mesh,[
+    [-1.078,1.437,.352,.076,.079],[-1.135,1.503,.411,.077,.077]
+  ],["#bd9d87","#d6bb9e","#c2a28e","#a58f85"],[0,0,1]);
+}
+
+function buildGigglesWindowRider() {
+  const fixed=[],moving=[];
+  gigglesRiderGrip(fixed);
+  gigglesRiderJacket(moving);
+  gigglesRiderHead(moving);
+  return {pivot:gigglesWindowPivot,fixed,moving};
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports=gigglesMobile;
@@ -12092,106 +12246,112 @@ function drawUnderglow(mesh, car, color, wet) {
 }
 
 
-const gigglesRest = Object.freeze({x:0,y:0,z:0});
-const gigglesSpringHeight = .44;
-const gigglesSpringStates = new WeakMap();
+const gigglesWindowInside = Object.freeze({side:0,extension:0,roll:0,pitch:0,tuck:0});
+const gigglesWindowParked = Object.freeze({...gigglesWindowInside,side:1,extension:1});
+const gigglesWindowRuns = new WeakMap();
 
-function advanceGigglesAxis(state,key,target,stiffness,damping,limit,dt) {
-  const speed = key+"Speed";
-  state[speed] += (stiffness*(target-state[key])-damping*state[speed])*dt;
-  const next = state[key]+state[speed]*dt;
-  state[key] = clamp(next,-limit,limit);
-  if (next!==state[key]) state[speed] *= -.24;
+function stepGigglesWindow(run,dt,input=run.steer) {
+  let rider = gigglesWindowRuns.get(run);
+  if (!rider) {
+    rider = {...gigglesWindowInside,dRoll:0,dPitch:0,speed:run.speed,sideSpeed:run.sideSpeed,contact:""};
+    gigglesWindowRuns.set(run,rider);
+  }
+
+  // Finish ducking into the cabin before emerging from the other window.
+  const wantedSide = Math.abs(input)>.24 ? Math.sign(input) : 0;
+  if (rider.extension===0) rider.side = wantedSide;
+  const extending = wantedSide!==0 && rider.side===wantedSide;
+  rider.extension = clamp(rider.extension+dt/(extending ? .24 : -.16),0,1);
+  if (rider.extension===0) rider.side = 0;
+
+  const lateralAcceleration = (run.sideSpeed-rider.sideSpeed)/dt;
+  const forwardAcceleration = (run.speed-rider.speed)/dt;
+  // Bracing at the sill limits upper-body motion to small, short movements.
+  const mirror = -rider.side;
+  const wantedRoll = mirror*clamp(run.steer*.080+lateralAcceleration*.0028,-.12,.12);
+  const road = .014*Math.sin(run.distance*1.1)*clamp(run.speed/55,0,1);
+  const wantedPitch = clamp(-forwardAcceleration*.004,-.070,.070)+road;
+  const yaw = mirror*Math.sin(run.yaw);
+  const reach = 1.68*Math.cos(run.yaw)+.91*Math.max(0,-yaw)+.12*Math.max(0,yaw);
+  const wallRoom = HALF_ROAD-rider.side*run.lateral;
+  const tuck = 1-smooth(-.45,.14,wallRoom-reach);
+  if (run.contact && run.contact!==rider.contact) {
+    const kick = run.wreck ? .84 : run.contact==="kiss" ? .24 : .56;
+    rider.dRoll -= mirror*kick*(run.contactSide || run.wreck?.side || 0);
+    rider.dPitch += kick*.61;
+  }
+  rider.dRoll += ((wantedRoll-rider.roll)*99-rider.dRoll*10)*dt;
+  rider.dPitch += ((wantedPitch-rider.pitch)*125-rider.dPitch*10.5)*dt;
+  rider.roll = clamp(rider.roll+rider.dRoll*dt,-.15,.15);
+  rider.pitch = clamp(rider.pitch+rider.dPitch*dt,-.105,.105);
+  rider.tuck = approach(rider.tuck,tuck,dt,tuck>rider.tuck ? .06 : .23);
+  rider.speed = run.speed;
+  rider.sideSpeed = run.sideSpeed;
+  rider.contact = run.contact;
 }
 
-function stepGigglesSpring(run,dt) {
-  let spring = gigglesSpringStates.get(run);
-  if (!spring) {
-    spring = {...gigglesRest,xSpeed:0,ySpeed:0,zSpeed:0,side:run.sideSpeed,speed:run.speed,yaw:run.yaw,contact:""};
-    gigglesSpringStates.set(run,spring);
-  }
-  const sideAcceleration = (run.sideSpeed-spring.side)/dt;
-  const acceleration = (run.speed-spring.speed)/dt;
-  const yawRate = (run.yaw-spring.yaw)/dt;
-  const targetX = clamp(-run.steer*.18-sideAcceleration*.008+yawRate*.016,-.29,.29);
-  const targetZ = clamp(-acceleration*.010,-.22,.22);
-  const ripple = (.022*Math.sin(run.distance*.84)+.009*Math.sin(run.distance*2.8))*clamp(run.speed/55,0,1);
-
-  if (run.contact && run.contact!==spring.contact) {
-    const impulse = run.wreck ? 2.8 : run.contact==="kiss" ? .62 : 1.9;
-    spring.ySpeed -= impulse;
-    spring.xSpeed -= impulse*.65*(run.contactSide || run.wreck?.side || 0);
-    spring.zSpeed += impulse*.65;
-  }
-  advanceGigglesAxis(spring,"x",targetX,78,5,.37,dt);
-  advanceGigglesAxis(spring,"y",ripple,145,5.5,.17,dt);
-  advanceGigglesAxis(spring,"z",targetZ,88,6,.31,dt);
-  spring.side = run.sideSpeed;
-  spring.speed = run.speed;
-  spring.yaw = run.yaw;
-  spring.contact = run.contact;
-}
-
-function buildGigglesWire() {
-  const mesh = [];
-  const sections = 34, sides = 6, turns = 3.25;
-  const ring = (station,index) => {
-    const fraction = station/sections;
-    const angle = fraction*turns*Math.PI*2;
-    const tube = index/sides*Math.PI*2;
-    const radius = (.118+.039*Math.sin(Math.PI*fraction))+.026*Math.cos(tube);
-    return [Math.cos(angle)*radius,fraction*gigglesSpringHeight+.026*Math.sin(tube),Math.sin(angle)*radius];
-  };
-  for (let section=0; section<sections; section++) for (let side=0; side<sides; side++) {
-    face(mesh,[ring(section,side),ring(section+1,side),ring(section+1,side+1),ring(section,side+1)],
-      "#c5b6ab",MAT.steel,{lights:[.60+.34*Math.sin(side+.5)**2,.79,.92,.61]});
-  }
-  return Float32Array.from(mesh);
-}
-
-function poseGigglesRoof(roof,pose) {
-  const {wire,head,vertices,mount} = roof;
-  for (let i=0; i<wire.length; i+=VERTEX_SIZE) {
-    const t = clamp(wire[i+1]/gigglesSpringHeight,0,1);
-    vertices[i] = mount.x+wire[i]+pose.x*t*t;
-    vertices[i+1] = mount.y+wire[i+1]+pose.y*t;
-    vertices[i+2] = mount.z+wire[i+2]+pose.z*t*t;
-  }
-
-  const height = gigglesSpringHeight+pose.y;
-  const pitch = Math.atan2(pose.z,height)*.72;
-  const roll = -Math.atan2(pose.x,height)*.72;
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+function poseGigglesWindow(model,pose) {
+  const {fixed,moving,vertices,weights,pivot} = model;
+  const mirror = -pose.side;
+  const reach = smooth(.04,.63,pose.extension);
+  const rise = smooth(.48,1,pose.extension);
+  const grip = smooth(.04,.64,pose.extension);
+  const cp = Math.cos(pose.pitch), sp = Math.sin(pose.pitch);
+  const roll = pose.roll-.77*pose.tuck;
   const cr = Math.cos(roll), sr = Math.sin(roll);
-  // The head is modeled facing the car's local +Z. Apply only the spring's pitch and roll.
-  for (let i=0; i<head.length; i+=VERTEX_SIZE) {
-    const x = head[i], z = head[i+2];
-    const y = head[i+1]*cp-z*sp;
-    const offset = wire.length+i;
-    vertices[offset] = mount.x+pose.x+x*cr-y*sr;
-    vertices[offset+1] = mount.y+height+x*sr+y*cr;
-    vertices[offset+2] = mount.z+pose.z+head[i+1]*sp+z*cp;
+  for (let index=0; index<fixed.length; index+=VERTEX_SIZE) {
+    // The hand reaches the sill first and stays planted through the sway.
+    const elbow = Math.min(0,fixed[index]-pivot.x+.10);
+    vertices[index] = mirror*mix(fixed[index]+.36,fixed[index]-elbow*pose.tuck*.56,grip);
+    vertices[index+1] = fixed[index+1]+.10*(1-grip);
   }
-  roof.pose = {x:pose.x,y:pose.y,z:pose.z};
+  for (let index=0; index<moving.length; index+=VERTEX_SIZE) {
+    const x = moving[index]-pivot.x;
+    const y = moving[index+1]-pivot.y;
+    const z = moving[index+2]-pivot.z;
+    const weight = weights[index/VERTEX_SIZE];
+    const pitchedY = y*cp-z*sp;
+    const offset = fixed.length+index;
+    const leanedX = mix(x,x*cr-pitchedY*sr,weight);
+    const outsideCoat = Math.min(0,leanedX+.10);
+    const outsideX = pivot.x+leanedX-outsideCoat*pose.tuck*.42;
+    const standingY = pivot.y+mix(y,x*sr+pitchedY*cr,weight);
+    // Keep the head low while it crosses the window frame, then stand into the lean.
+    vertices[offset] = mirror*mix(-.39+(outsideX+.95)*.46,outsideX,reach);
+    vertices[offset+1] = mix(1.22+(standingY-1.65)*.28,standingY,rise);
+    vertices[offset+2] = pivot.z+mix(z,y*sp+z*cp,weight);
+  }
+  model.pose = {side:pose.side,extension:pose.extension,roll:pose.roll,pitch:pose.pitch,tuck:pose.tuck};
 }
 
-function buildGigglesRoof(color) {
-  const wire = buildGigglesWire();
-  const head = Float32Array.from(color.buildHead(color));
-  const roof = {wire,head,vertices:new Float32Array(wire.length+head.length),mount:color.mount};
-  roof.vertices.set(wire);
-  roof.vertices.set(head,wire.length);
-  poseGigglesRoof(roof,gigglesRest);
-  return Object.assign(roof,bufferFor(roof.vertices,gl.DYNAMIC_DRAW));
+function buildGigglesWindowModel(color) {
+  const rider = color.buildWindowRider();
+  const fixed = Float32Array.from(rider.fixed);
+  const moving = Float32Array.from(rider.moving);
+  const pivot = rider.pivot;
+  const vertices = new Float32Array(fixed.length+moving.length);
+  vertices.set(fixed);
+  vertices.set(moving,fixed.length);
+  const weights = new Float32Array(moving.length/VERTEX_SIZE);
+  for (let index=0; index<moving.length; index+=VERTEX_SIZE) {
+    const outward = Math.max(0,pivot.x-moving[index]);
+    const above = Math.max(0,moving[index+1]-pivot.y);
+    weights[index/VERTEX_SIZE] = smooth(.035,.45,Math.hypot(outward,above));
+  }
+  return Object.assign({fixed,moving,vertices,weights,pivot,pose:gigglesWindowInside},
+    bufferFor(vertices,gl.DYNAMIC_DRAW));
 }
 
-function drawGigglesRoof(roof,pose = gigglesRest) {
-  useMesh(roof);
-  if (pose.x!==roof.pose.x || pose.y!==roof.pose.y || pose.z!==roof.pose.z) {
-    poseGigglesRoof(roof,pose);
-    gl.bufferSubData(gl.ARRAY_BUFFER,0,roof.vertices);
+function drawGigglesWindow(model,rider,reduced = false) {
+  if (!rider?.extension) return;
+  const pose = reduced ? {...rider,roll:0,pitch:0} : rider;
+  useMesh(model);
+  if (pose.side!==model.pose.side || pose.extension!==model.pose.extension ||
+      pose.roll!==model.pose.roll || pose.pitch!==model.pose.pitch || pose.tuck!==model.pose.tuck) {
+    poseGigglesWindow(model,pose);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,model.vertices);
   }
-  gl.drawArrays(gl.TRIANGLES,0,roof.count);
+  gl.drawArrays(gl.TRIANGLES,0,model.count);
 }
 
 
@@ -12614,7 +12774,7 @@ function buildCoupeBody(index, selected) {
   if (color.build) {
     const model = garageBodyBuffer(color.build(color),color);
     if (color.buildTurret) model.turret = garageBodyBuffer(color.buildTurret(color),color);
-    if (color.buildHead) model.gigglesRoof = buildGigglesRoof(color);
+    if (color.buildWindowRider) model.gigglesWindow = buildGigglesWindowModel(color);
     if (color.treadLength) model.treadLength = color.treadLength;
     return model;
   }
@@ -15806,7 +15966,7 @@ function rebuildGarageCar(index) {
   gl.deleteBuffer(coupes[index].buffer);
   if (coupes[index].plate) gl.deleteBuffer(coupes[index].plate.buffer);
   if (coupes[index].turret) gl.deleteBuffer(coupes[index].turret.buffer);
-  if (coupes[index].gigglesRoof) gl.deleteBuffer(coupes[index].gigglesRoof.buffer);
+  if (coupes[index].gigglesWindow) gl.deleteBuffer(coupes[index].gigglesWindow.buffer);
   coupes[index] = model;
   garageLoadouts[index] = loadout;
 }
@@ -16033,7 +16193,7 @@ function drawWorld(run, carIndex, preview, time) {
     useMesh(coupe.plate);
     gl.drawArrays(gl.TRIANGLES,0,coupe.plate.count);
   }
-  if (coupe.gigglesRoof) drawGigglesRoof(coupe.gigglesRoof,reduced ? gigglesRest : gigglesSpringStates.get(run));
+  if (coupe.gigglesWindow) drawGigglesWindow(coupe.gigglesWindow,gigglesWindowRuns.get(run),reduced);
   if (coupe.turret) {
     const turretYaw = run.turretYaw;
     gl.uniform2f(u.uTurn,Math.cos(turn+turretYaw),Math.sin(turn+turretYaw));
@@ -16799,7 +16959,7 @@ function drawMenuShowroom(carIndex,time) {
   drawRollingModel(coupe,0,u);
   if (coupe.plate) drawShowroomVehicle(coupe.plate);
   if (coupe.turret) drawShowroomVehicle(coupe.turret);
-  if (coupe.gigglesRoof) drawGigglesRoof(coupe.gigglesRoof);
+  if (coupe.gigglesWindow) drawGigglesWindow(coupe.gigglesWindow,gigglesWindowParked);
 }
 
 function drawShowroomVehicle(model) {
@@ -19095,7 +19255,7 @@ function loop(now) {
         stepRun(run,input,FIXED_STEP);
         if (wasDriving) recordRaceStep(raceProgress,run,FIXED_STEP);
       }
-      if (coupes[settings.car].gigglesRoof) stepGigglesSpring(run,FIXED_STEP);
+      if (coupes[settings.car].gigglesWindow) stepGigglesWindow(run,FIXED_STEP,input);
       accumulator -= FIXED_STEP;
       if (mode === "tutorial-complete") break;
     }
