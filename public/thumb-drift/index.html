@@ -12254,7 +12254,8 @@ const gigglesWindowRuns = new WeakMap();
 function stepGigglesWindow(run,dt,input=run.steer) {
   let rider = gigglesWindowRuns.get(run);
   if (!rider) {
-    rider = {...gigglesWindowInside,dRoll:0,dPitch:0,speed:run.speed,sideSpeed:run.sideSpeed,contact:""};
+    rider = {...gigglesWindowInside,dRoll:0,dPitch:0,speed:run.speed,sideSpeed:run.sideSpeed,contact:"",
+      chickenMile:0,chickensQueued:0,chickensThrown:0,chickenOutside:false,chicken:null};
     gigglesWindowRuns.set(run,rider);
   }
 
@@ -12289,6 +12290,7 @@ function stepGigglesWindow(run,dt,input=run.steer) {
   rider.speed = run.speed;
   rider.sideSpeed = run.sideSpeed;
   rider.contact = run.contact;
+  stepGigglesChicken(run,rider,dt);
 }
 
 function poseGigglesWindow(model,pose) {
@@ -12353,6 +12355,191 @@ function drawGigglesWindow(model,rider,reduced = false) {
     gl.bufferSubData(gl.ARRAY_BUFFER,0,model.vertices);
   }
   gl.drawArrays(gl.TRIANGLES,0,model.count);
+}
+
+
+const chickenParts = [
+  // Longitudinal body, floppy neck, then the two loose legs.
+  {offset:[0,0,-.24],radius:.15}, {offset:[0,.04,.20],radius:.18},
+  {offset:[0,.28,.31],radius:.06}, {offset:[0,.56,.40],radius:.115},
+  {offset:[-.13,-.20,-.11],radius:.045}, {offset:[-.17,-.37,-.01],radius:.042},
+  {offset:[.13,-.20,-.11],radius:.045}, {offset:[.17,-.37,-.01],radius:.042}
+];
+const chickenLinks = [[0,1],[1,2],[2,3],[0,4],[4,5],[0,6],[6,7]].map(([a,b])=>({
+  a,b,length:Math.hypot(...chickenParts[a].offset.map((value,i)=>value-chickenParts[b].offset[i]))
+}));
+const chickenOutside = .86;
+
+function launchGigglesChicken(run,rider,dt) {
+  // Use the run's seed for variation without consuming driving or traffic randomness.
+  const roll = index=>hash(run.seed*.071+rider.chickensThrown*41.27+index*3.67);
+  const side = rider.side;
+  const yaw = Math.PI+run.yaw+(roll(0)-.5)*1.45;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const x = clamp(run.lateral+side*1.23,-HALF_ROAD+.45,HALF_ROAD-.45);
+  const launch = [
+    clamp((roll(1)-.48)*3.7-side*.55-x*.42,-3.6,3.6),
+    4.3+roll(2)*1.9,
+    run.speed-14.5-roll(3)*5.0
+  ];
+  const spin = [(roll(4)-.5)*13,(roll(5)-.5)*9,(roll(6)-.5)*12];
+  const nodes = chickenParts.map(({offset:[px,dy,pz],radius})=>{
+    const dx=px*c+pz*s, dz=pz*c-px*s;
+    const point=[x+dx,1.57-rider.tuck*.21+dy,.15+dz];
+    const tumble=[spin[1]*dz-spin[2]*dy,spin[2]*dx-spin[0]*dz,spin[0]*dy-spin[1]*dx];
+    const last=point.map((value,axis)=>value-(launch[axis]+tumble[axis])*dt);
+    return {point,last,radius};
+  });
+  return {station:run.distance,age:0,nodes};
+}
+
+function constrainChickenBone(nodes,{a,b,length}) {
+  const first=nodes[a].point, second=nodes[b].point;
+  const x=second[0]-first[0], y=second[1]-first[1], z=second[2]-first[2];
+  const stretch=Math.hypot(x,y,z);
+  if (stretch<1e-5) return;
+  // The body has more mass than the limbs and the head.
+  const weightA=a<2 ? .36 : 1, weightB=b<2 ? .36 : 1;
+  const pull=(stretch-length)/stretch/(weightA+weightB);
+  first[0]+=x*pull*weightA; first[1]+=y*pull*weightA; first[2]+=z*pull*weightA;
+  second[0]-=x*pull*weightB; second[1]-=y*pull*weightB; second[2]-=z*pull*weightB;
+}
+
+function stepGigglesChicken(run,rider,dt) {
+  if (run.training || run.tutorialRoad) return;
+  const mile=Math.floor(run.distance/metersPerMile);
+  if (rider.chickenMile<mile) {
+    rider.chickensQueued+=mile-rider.chickenMile;
+    rider.chickenMile=mile;
+  }
+
+  // Only a fresh exit counts. Holding the same drift through a mile queues the gag.
+  if (!rider.extension) rider.chickenOutside=false;
+  if (!run.wreck && !rider.chickenOutside && rider.extension>=chickenOutside) {
+    rider.chickenOutside=true;
+    if (rider.chickensQueued) {
+      rider.chickensQueued--;
+      rider.chickensThrown++;
+      rider.chicken=launchGigglesChicken(run,rider,dt);
+      rider.dPitch-=.37;
+      rider.dRoll-=.41;
+      return;
+    }
+  }
+
+  const chicken=rider.chicken;
+  if (!chicken) return;
+  chicken.age+=dt;
+  if (chicken.age>2.2) {
+    rider.chicken=null;
+    return;
+  }
+  for (const {point,last} of chicken.nodes) {
+    for (let i=0;i<3;i++) {
+      const position=point[i];
+      point[i]+=(point[i]-last[i])*(i===2 ? .998 : .991);
+      last[i]=position;
+    }
+    point[1]-=11.8*dt*dt;
+  }
+  for (let iteration=0;iteration<5;iteration++) {
+    for (const link of chickenLinks) constrainChickenBone(chicken.nodes,link);
+    for (const {point,last,radius} of chicken.nodes) {
+      const edge=HALF_ROAD-radius-.05;
+      if (Math.abs(point[0])>edge) {
+        const stop=clamp(point[0],-edge,edge);
+        last[0]=stop+(point[0]-last[0])*.38;
+        point[0]=stop;
+      }
+      if (point[1]<radius) {
+        last[1]=radius+(point[1]-last[1])*.39;
+        point[1]=radius;
+        last[2]=mix(point[2],last[2],.81);
+      }
+    }
+  }
+}
+
+function offsetChickenPoint(point,axis,distance) {
+  return point.map((value,i)=>value+axis[i]*distance);
+}
+
+function chickenShape(mesh,a,b,profile,palette,reference=[0,1,0],sides=8) {
+  const z=b.map((value,i)=>value-a[i]);
+  if (Math.hypot(...z)<.001) return;
+  if (Math.abs(z[1])>Math.hypot(z[0],z[2])*3 && reference[1]===1) reference=[1,0,0];
+  const [x,y]=gigglesRiderBasis(a,b,reference);
+  const rings=profile.map(([t,width,height])=>angle=>a.map((value,i)=>
+    value+z[i]*t+x[i]*Math.sin(angle)*width+y[i]*Math.cos(angle)*height));
+  gigglesRings(mesh,rings,sides,(row,column)=>palette[(row+Math.floor(column/2))%palette.length],MAT.enamel);
+}
+
+function buildRubberChicken(mesh,[tail,chest,neck,head,kneeL,footL,kneeR,footR]) {
+  const yellow=["#ffda4c","#f5b62b","#ffc53a","#ffdf67"];
+  const red=["#f15140","#c32b2c","#eb3b30"];
+  const connector=[[0,.067,.069],[1,.059,.063]];
+  chickenShape(mesh,tail,chest,[[-.47,0,0],[-.28,.09,.091],[.07,.144,.141],[.64,.183,.164],
+    [1.04,.146,.136],[1.28,0,0]],yellow);
+  chickenShape(mesh,chest,neck,connector,yellow);
+  chickenShape(mesh,neck,head,connector,yellow);
+  for (const [knee,foot] of [[kneeL,footL],[kneeR,footR]]) {
+    chickenShape(mesh,tail,knee,[[0,.040,.042],[1,.042,.041]],yellow);
+    chickenShape(mesh,knee,foot,[[0,.028,.028],[1,.033,.031]],yellow);
+    const ankle=knee.map((value,i)=>mix(value,foot[i],.77));
+    chickenShape(mesh,ankle,foot,[[0,.033,.03],[.74,.091,.032],[1.4,.070,.025],[1.57,0,0]],red);
+  }
+
+  const neckAxis=head.map((value,i)=>value-neck[i]);
+  const neckLength=Math.max(.001,Math.hypot(...neckAxis));
+  const up=neckAxis.map(value=>value/neckLength);
+  const bodyForward=chest.map((value,i)=>value-tail[i]);
+  const parallel=Math.abs(up.reduce((sum,value,i)=>sum+value*bodyForward[i],0))>Math.hypot(...bodyForward)*.94;
+  const [across,forward]=gigglesRiderBasis(neck,head,parallel ? (Math.abs(up[0])>.80 ? [0,1,0] : [1,0,0]) : bodyForward);
+  const tip=(point,y,z)=>offsetChickenPoint(offsetChickenPoint(point,up,y),forward,z);
+  chickenShape(mesh,head,offsetChickenPoint(head,up,.16),[[-.75,0,0],[-.38,.104,.107],[.35,.121,.124],
+    [.62,.093,.092],[.72,0,0]],yellow,forward);
+  for (const side of [-1,1]) {
+    const eye=offsetChickenPoint(tip(head,.043,.060),across,side*.086);
+    chickenShape(mesh,eye,offsetChickenPoint(eye,forward,.054),[[0,.043,.041],[.62,.037,.036],[.91,0,0]],
+      ["#fff7db"],up,6);
+    const pupil=offsetChickenPoint(eye,forward,.036);
+    chickenShape(mesh,pupil,offsetChickenPoint(pupil,forward,.021),[[0,.023,.021],[1,0,0]],["#30232d"],up,6);
+  }
+  chickenShape(mesh,tip(head,-.007,.075),tip(head,-.034,.231),[[0,.065,.051],[.55,.046,.036],[1,0,0]],
+    ["#fb902b","#f46b26","#ffc04b"],up,6);
+  chickenShape(mesh,tip(head,-.063,.083),tip(head,-.123,.14),[[0,.055,.034],[.67,.040,.029],[1,0,0]],red,up,6);
+  for (const [z,y] of [[-.082,.18],[-.027,.215],[.034,.181]]) {
+    chickenShape(mesh,tip(head,.091,z),tip(head,y,z-.013),[[0,.04,.044],[.62,.028,.033],[1,0,0]],red,forward,6);
+  }
+}
+
+function drawGigglesChicken(run,eye,cam,uniforms,reduced) {
+  const chicken=gigglesWindowRuns.get(run)?.chicken;
+  if (!chicken || chicken.station+chicken.nodes[1].point[2]<run.distance-18) return;
+  const points=chicken.nodes.map(({point:[x,y,z]})=>point(frameAt(run.course,chicken.station+z),x,y));
+  const [x,,z]=points[1];
+  const depth=(x-eye[0])*cam.s+(z-eye[2])*cam.c;
+  const opacity=smooth(reduced ? 4.8 : 2.2,reduced ? 7.0 : 3.7,depth);
+  if (!opacity) return;
+  const mesh=[];
+  buildRubberChicken(mesh,points);
+  if (opacity<1) {
+    for (let i=8;i<mesh.length;i+=VERTEX_SIZE) mesh[i]*=opacity;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+  }
+  gl.uniform3f(uniforms.uObject,0,0,0);
+  gl.uniform2f(uniforms.uTurn,1,0);
+  gl.uniform2f(uniforms.uGrade,0,0);
+  useMesh(effects);
+  localizeVertices(mesh,eye[0],eye[2]);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
+  gl.drawArrays(gl.TRIANGLES,0,mesh.length/VERTEX_SIZE);
+  if (opacity<1) {
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
 }
 
 
@@ -16204,6 +16391,7 @@ function drawWorld(run, carIndex, preview, time) {
     useMesh(coupe.turret);
     gl.drawArrays(gl.TRIANGLES,0,coupe.turret.count);
   }
+  if (coupe.gigglesWindow) drawGigglesChicken(run,eye,cam,u,reduced);
 }
 
 
