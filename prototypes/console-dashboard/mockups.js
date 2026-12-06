@@ -6,7 +6,9 @@ import {catalog} from './catalog.mjs';
 import {deckSize} from './deck-layout.mjs';
 import {RETURN_STATE_KEY,gameLaunchUrl,readReturnState} from './library-return.mjs';
 import {mountBorderStudy} from './border-studies.mjs';
+import {installCardExpansion} from './card-expansion.mjs';
 const $ = id => document.getElementById(id);
+let cardExpansion=null;
 let pendingReturn=null;
 try{pendingReturn=readReturnState(sessionStorage.getItem(RETURN_STATE_KEY),catalog.map(item=>item.id));}catch{}
 let category=pendingReturn?.category||'all', query=pendingReturn?.query||'', selectedId='kowan-drift', favoritesOnly=pendingReturn?.favoritesOnly||false,raisedId=null,lastPointerType='mouse';
@@ -164,6 +166,7 @@ function queueHover(x,y){
 }
 function visibleCatalog(){return orderedIds(titleOrder,favorites).map(id=>catalog.find(p=>p.id===id)).filter(p=>(category==='all'||p.kind===category)&&(!favoritesOnly||favorites.has(p.id))&&[p.title,p.genre,p.description].join(' ').toLowerCase().includes(query.toLowerCase()));}
 function positionPreview(){
+ if(cardExpansion?.positionDetails())return;
  if(!inDeck()||$('deck-preview').hidden)return;
  const card=$('library').querySelector('.is-raised');if(!card)return;
  const section=$('library').closest('section').getBoundingClientRect(),bounds=card.getBoundingClientRect(),preview=$('deck-preview');
@@ -560,5 +563,6 @@ setLayout(borderStudy?'deck':pendingReturn?.layout||(['deck','console','library'
 restoreLibraryPosition(pendingReturn);pendingReturn=null;
 if(document.body.dataset.published==='true'&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let seen=false;try{seen=sessionStorage.getItem('oni-boot-seen')==='1';}catch{}if(!seen)startBoot();}
 window.addEventListener('pageshow',event=>{if(!event.persisted)return;try{restoreLibraryPosition(readReturnState(sessionStorage.getItem(RETURN_STATE_KEY),catalog.map(item=>item.id)));}catch{}});
+cardExpansion=installCardExpansion({rail,library:$('library'),preview:$('deck-preview'),refreshPreview:positionPreview});
 async function refreshMedia(){try{const r=await fetch('/api/media',{cache:'no-store'});if(!r.ok)return;const media=await r.json();let changed=false;for(const item of catalog){if(!item.mediaPinned&&!item.video&&media[item.id]&&item.art!==media[item.id]){item.art=media[item.id];item.note='Gameplay captured from '+item.title;changed=true;}}if(changed)render();}catch{}}
 refreshMedia();setInterval(refreshMedia,15000);

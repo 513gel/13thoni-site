@@ -1,5 +1,5 @@
 {
-  "version": "87dda6b2076c7f50",
+  "version": "b3f93c51caf880a7",
   "titles": [
     "kowan-drift",
     "null-hand",
@@ -11,119 +11,134 @@
   ],
   "files": [
     {
-      "path": "releases/87dda6b2076c7f50/mockups.css",
+      "path": "releases/b3f93c51caf880a7/mockups.css",
       "bytes": 20120,
       "sha256": "b95b9d6d0e8362d2d50fd90052a3a977dddfcdcd796377881ddbaec77f44543c"
     },
     {
-      "path": "releases/87dda6b2076c7f50/stacked-deck.css",
+      "path": "releases/b3f93c51caf880a7/stacked-deck.css",
       "bytes": 14025,
       "sha256": "d4229bf5fb679225f1a30823f61b76cb67cf1688d0c84dbc7d07d0e5c031bab6"
     },
     {
-      "path": "releases/87dda6b2076c7f50/deck-gestures.mjs",
+      "path": "releases/b3f93c51caf880a7/card-expansion.css",
+      "bytes": 4531,
+      "sha256": "e3a74402ce512b6b5ccfc1d33199699d49b5c6f71363c50e17f62c30a979e092"
+    },
+    {
+      "path": "releases/b3f93c51caf880a7/card-expansion.mjs",
+      "bytes": 2873,
+      "sha256": "e4cd114103c1c62189e0bb6428e488d5cdc4ae76e034d0b5d3e3a4b51f2a014c"
+    },
+    {
+      "path": "releases/b3f93c51caf880a7/card-geometry.mjs",
+      "bytes": 1077,
+      "sha256": "92abe9918c5716e88a6397ad6816857490fbc7db2af082e731736e3781b5384a"
+    },
+    {
+      "path": "releases/b3f93c51caf880a7/deck-gestures.mjs",
       "bytes": 1909,
       "sha256": "3f0c2e2dd35b4dde35cd00c14668b66acf20394b8700334d6f597b13e72c5004"
     },
     {
-      "path": "releases/87dda6b2076c7f50/deck-hover.mjs",
+      "path": "releases/b3f93c51caf880a7/deck-hover.mjs",
       "bytes": 720,
       "sha256": "7739dff9d38091672ed4790032c55cb506de44b8f371ec421ccf705a1b6f6efe"
     },
     {
-      "path": "releases/87dda6b2076c7f50/deck-loop.mjs",
+      "path": "releases/b3f93c51caf880a7/deck-loop.mjs",
       "bytes": 1080,
       "sha256": "4152c3e7a985f4b5b489ed7b8e3419c12c280c047e8d9a42ad0465fffdaf8f3f"
     },
     {
-      "path": "releases/87dda6b2076c7f50/logo-layout.mjs",
+      "path": "releases/b3f93c51caf880a7/logo-layout.mjs",
       "bytes": 898,
       "sha256": "9617cfb0ed01e6216d9c7b9c01fc9d0340814a239b77ea4ef3da5797d97ebc20"
     },
     {
-      "path": "releases/87dda6b2076c7f50/deck-layout.mjs",
+      "path": "releases/b3f93c51caf880a7/deck-layout.mjs",
       "bytes": 847,
       "sha256": "33f42f6d206c1182a3e4a4a641f9c0f809490b4b15fb04031d7b76a9077114e0"
     },
     {
-      "path": "releases/87dda6b2076c7f50/library-return.mjs",
+      "path": "releases/b3f93c51caf880a7/library-return.mjs",
       "bytes": 1876,
       "sha256": "bd3a87a1898ac1500ee3f13f2317aa3a9de68bf95635c58a6ca1c7e43ac36bcc"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/mottle-raingirl.gif",
+      "path": "releases/b3f93c51caf880a7/assets/mottle-raingirl.gif",
       "bytes": 4651358,
       "sha256": "fd52976a6f857a649ea48d4530449bc89781c36c1aa36ef64d5ce0d220c654ac"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/glyphshift-aw-skull.png",
+      "path": "releases/b3f93c51caf880a7/assets/glyphshift-aw-skull.png",
       "bytes": 274864,
       "sha256": "2654156d7d5bd4600277769691aa4c718da3a26b5db20ac1520fcb875370ce47"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/pixel-forge.gif",
+      "path": "releases/b3f93c51caf880a7/assets/pixel-forge.gif",
       "bytes": 103111,
       "sha256": "52b54db9245f696ad9cf38ab7424b43988256b8049fb85dd6b168960ae2d8332"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/waterway-river.png",
+      "path": "releases/b3f93c51caf880a7/assets/waterway-river.png",
       "bytes": 757783,
       "sha256": "59890e537e3f48a7c9c8bdc78719d6472c56bca6986d267e76c4318b0ad3f7e1"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/logos/kowan-drift.png",
+      "path": "releases/b3f93c51caf880a7/assets/logos/kowan-drift.png",
       "bytes": 59265,
       "sha256": "da2fc0eaaddb36c59f4c84eb4328448098395c5e9238eba061c9439b7fd96b81"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/logos/null-hand.png",
+      "path": "releases/b3f93c51caf880a7/assets/logos/null-hand.png",
       "bytes": 90032,
       "sha256": "cd9771aa85da6318cf7b757b7049df043376489c2317f7051babd5dbd3ba92c0"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/logos/mottle.png",
+      "path": "releases/b3f93c51caf880a7/assets/logos/mottle.png",
       "bytes": 3556,
       "sha256": "6bb6c124ef5143cb3b5e27f6688e99ee5bf60af7c5aa5b67cb92bf200809e4ca"
     },
     {
-      "path": "releases/87dda6b2076c7f50/assets/logos/waterway.png",
+      "path": "releases/b3f93c51caf880a7/assets/logos/waterway.png",
       "bytes": 239942,
       "sha256": "c63d7524f433eb55b1513e547db81446804a6133b858f86aa32beb561a8238ab"
     },
     {
-      "path": "releases/87dda6b2076c7f50/media/kowan-drift.png",
+      "path": "releases/b3f93c51caf880a7/media/kowan-drift.png",
       "bytes": 700613,
       "sha256": "8af767926df63a21b08d2a20703d4834e82e8d41f7c6b67843476916507a3516"
     },
     {
-      "path": "releases/87dda6b2076c7f50/media/kowan-drift.webm",
+      "path": "releases/b3f93c51caf880a7/media/kowan-drift.webm",
       "bytes": 9364237,
       "sha256": "0efbd4f2303d6af5a3863b9e2f32b880b5422eb2e276e1d3d0965bb2047c168a"
     },
     {
-      "path": "releases/87dda6b2076c7f50/media/kowan-drift.mp4",
+      "path": "releases/b3f93c51caf880a7/media/kowan-drift.mp4",
       "bytes": 11858141,
       "sha256": "456be8718bbee5a227e6fdece175ec4201b954fc0d89bb1540182195c2243b5d"
     },
     {
-      "path": "releases/87dda6b2076c7f50/media/null-hand.png",
+      "path": "releases/b3f93c51caf880a7/media/null-hand.png",
       "bytes": 261761,
       "sha256": "15e4b4c1dc32e7d627c9dec910bec4453e456a04fc329380b863033b36085456"
     },
     {
-      "path": "releases/87dda6b2076c7f50/media/null-hand.webm",
+      "path": "releases/b3f93c51caf880a7/media/null-hand.webm",
       "bytes": 3070587,
       "sha256": "b40fab1831578bba6e221e2be28b8743471467168110a9023806480a1de880e2"
     },
     {
-      "path": "releases/87dda6b2076c7f50/catalog.mjs",
+      "path": "releases/b3f93c51caf880a7/catalog.mjs",
       "bytes": 3924,
       "sha256": "3bdbd7d0ad8a262c5d0282a9bdb860dbf2d2f62f74c44332a5b5a4f7b489499b"
     },
     {
-      "path": "releases/87dda6b2076c7f50/mockups.js",
-      "bytes": 41287,
-      "sha256": "d6536bd8bcc553c0683f460f264e5715a50e7e670b10cb6c9b32ed14b7c1c010"
+      "path": "releases/b3f93c51caf880a7/mockups.js",
+      "bytes": 41537,
+      "sha256": "cafbea2660bde044c0e7d1b6480db38eace68e5525f47c5be52c32e8a1883cca"
     }
   ]
 }

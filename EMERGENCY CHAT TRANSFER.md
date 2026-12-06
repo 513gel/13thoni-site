@@ -1,5 +1,15 @@
 # EMERGENCY CHAT TRANSFER
 
+## Current release: uniform expanding cards — December 6, 2026
+
+The user approved publication. This section supersedes historical local-only dashboard statements below. Clean release worktree: C:/Users/xxxye/Documents/Codex/2026-08-10/can-you-use-tailscale-and-send/13thoni-public/work/card-expansion-release-20261206, based on main 964a8586bf553de91633d191d1e551a9e717df68. Pending Retake 1.5.1 edits in the original checkout are excluded and untouched.
+
+Production card-expansion.mjs/CSS and card-geometry.mjs turn raised cards into equal 4:5 rectangles without replacing media nodes. Trailers remain uncropped; Glyphshift uses contain on pure black; other still artwork fills. Resting diagonal covers, category bottom edges, logos, dwell, full hit surfaces, details hover bridge, edge panning, favorites/order and mobile gestures are preserved. The builder includes only the three runtime files, never local comparison controls. Generated library version: b3f93c51caf880a7.
+
+Typecheck/build and 63 tests passed. Built Worker Chrome checks passed 35 uniform-frame cases (seven titles at 1440, 1920, 1000, 390 and 320px), no overflow/page errors, animated hover and explanation travel, edge pan, favorite reload, keyboard/native drag reorder, and native/emulated touch double-tap/swipe-up into the actual Retake menu plus Back to Library restoring selection. No physical-device or frame-rate certification. QA: original checkout work/deck-layout-qa/uniform-cards.mjs; results/screenshots in ignored outputs/dashboard-studies/uniform-cards.
+
+Release is ready for commit/push and Cloudflare Workers Builds verification; not yet reported live. Before pushing, fetch/reconcile main, stage only current manifest assets and intended sources, and preserve the private Hideout, game payloads, storage, feedback and questionnaire. Temporary Worker preview is 127.0.0.1:59996 (exec 43135); original mockup review remains 59994 (exec 86514).
+
 Updated December 3, 2026, America/New_York.
 
 ## Objective and milestone

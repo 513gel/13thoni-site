@@ -11,7 +11,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const source=path.join(root,'prototypes/console-dashboard');
 const output=path.join(root,'public/library');
 const files=new Map();
-for(const name of ['mockups.css','stacked-deck.css','deck-gestures.mjs','deck-hover.mjs','deck-loop.mjs','logo-layout.mjs','deck-layout.mjs','library-return.mjs'])files.set(name,Buffer.from((await readFile(path.join(source,name),'utf8')).replaceAll('\r\n','\n')));
+for(const name of ['mockups.css','stacked-deck.css','card-expansion.css','card-expansion.mjs','card-geometry.mjs','deck-gestures.mjs','deck-hover.mjs','deck-loop.mjs','logo-layout.mjs','deck-layout.mjs','library-return.mjs'])files.set(name,Buffer.from((await readFile(path.join(source,name),'utf8')).replaceAll('\r\n','\n')));
 for(const name of ['mottle-raingirl.gif','glyphshift-aw-skull.png','pixel-forge.gif','waterway-river.png','logos/kowan-drift.png','logos/null-hand.png','logos/mottle.png','logos/waterway.png'])files.set('assets/'+name,await readFile(path.join(source,'assets',name)));
 
 const productionCatalog=[];
