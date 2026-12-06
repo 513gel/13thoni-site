@@ -15,18 +15,23 @@ const localBindingConfig = {
   main: "./worker/index.ts",
   // Authorization and retired routes must run before matching public assets.
   assets: { binding: "ASSETS", run_worker_first: true },
+  // A verifier for a 256-bit random owner key, kept outside this checkout.
+  vars: { KOWAN_RUN_REPORT_KEY_HASH: "fd84a13a5bf122677d362085390186988b94374501551c27fb27fdd79a8ea97e" },
   ratelimits: [
     { name: "REVIEW_RATE_LIMITER", namespace_id: "1001", simple: { limit: 5, period: 60 as const } },
     { name: "THUMB_DRIFT_SCORE_LIMITER", namespace_id: "1002", simple: { limit: 8, period: 60 as const } },
     { name: "KOWAN_FEEDBACK_LIMITER", namespace_id: "1003", simple: { limit: 4, period: 60 as const } },
+    { name: "KOWAN_RUN_LIMITER", namespace_id: "1004", simple: { limit: 90, period: 60 as const } },
   ],
   durable_objects: { bindings: [
     { name: "THUMB_DRIFT_SCORES", class_name: "ThumbDriftScores" },
     { name: "KOWAN_FEEDBACK", class_name: "KowanFeedback" },
+    { name: "KOWAN_RUN_ACTIVITY", class_name: "KowanRunActivity" },
   ] },
   migrations: [
     { tag: "thumb-drift-scores-v1", new_sqlite_classes: ["ThumbDriftScores"] },
     { tag: "kowan-feedback-v1", new_sqlite_classes: ["KowanFeedback"] },
+    { tag: "kowan-run-activity-v1", new_sqlite_classes: ["KowanRunActivity"] },
   ],
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1

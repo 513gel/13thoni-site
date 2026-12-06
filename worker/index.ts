@@ -3,9 +3,11 @@ import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } fr
 import handler from "vinext/server/app-router-entry";
 import { DAILY_DRIFT_PATH, EXPRESSWAY_PATH, handleThumbDriftScores } from "./thumb-drift-scores";
 import { KOWAN_FEEDBACK_PATH, handleKowanFeedback } from "./thumb-drift-feedback";
+import { KOWAN_RUN_ACTIVITY_PATH, KOWAN_RUN_REPORT_PATH, handleKowanRunActivity } from "./thumb-drift-run-activity";
 import { SHOP_BRIEF_PATH, shopBrief } from "./shop-brief";
 export { ThumbDriftScores } from "./thumb-drift-scores";
 export { KowanFeedback } from "./thumb-drift-feedback";
+export { KowanRunActivity } from "./thumb-drift-run-activity";
 
 interface Env {
   ASSETS: Fetcher;
@@ -17,6 +19,9 @@ interface Env {
   KOWAN_FEEDBACK?: DurableObjectNamespace;
   KOWAN_FEEDBACK_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   KOWAN_FEEDBACK_INBOX_TOKEN?: string;
+  KOWAN_RUN_ACTIVITY?: DurableObjectNamespace;
+  KOWAN_RUN_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  KOWAN_RUN_REPORT_KEY_HASH?: string;
   DB: D1Database;
   IMAGES: {
     input(stream: ReadableStream): {
@@ -90,6 +95,10 @@ const worker = {
 
     if (url.pathname === KOWAN_FEEDBACK_PATH) {
       return handleKowanFeedback(request, env.KOWAN_FEEDBACK, env.KOWAN_FEEDBACK_LIMITER, env.KOWAN_FEEDBACK_INBOX_TOKEN);
+    }
+
+    if (url.pathname === KOWAN_RUN_ACTIVITY_PATH || url.pathname === KOWAN_RUN_REPORT_PATH) {
+      return handleKowanRunActivity(request, env.KOWAN_RUN_ACTIVITY, env.KOWAN_RUN_LIMITER, env.KOWAN_RUN_REPORT_KEY_HASH);
     }
 
     if (url.pathname === "/api/review-unlock") {

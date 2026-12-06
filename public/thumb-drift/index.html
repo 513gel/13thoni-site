@@ -5437,6 +5437,8 @@ html[data-approved-menu] #menu .home-menu-tools:has(#feedbackOpen) { align-items
             <label class="toggle-setting"><span>Score and distance</span><input id="showTelemetry" type="checkbox" checked></label>
             <label class="toggle-setting"><span>Touch center guide</span><input id="showTouchSplit" type="checkbox"></label>
             <label id="hapticsSetting" class="toggle-setting"><span>Impact vibration</span><input id="haptics" type="checkbox"></label>
+            <label id="activityMetricsSetting" class="toggle-setting" hidden><span>Share run counts</span><input id="activityMetrics" type="checkbox" checked aria-describedby="activityMetricsHelp"></label>
+            <p id="activityMetricsHelp" class="settings-hint" hidden>Share the mode you start and a random browser code for private play counts.</p>
           </fieldset>
         </div>
         <footer class="pause-foot">
@@ -37536,6 +37538,39 @@ function recordSpecialUnlockStep(race,record,dt) {
 }
 
 
+const runActivityAvailable = ["/thumb-drift","/thumb-drift/","/thumb-drift/index.html"].includes(location.pathname) &&
+  (location.origin==="https://13thoni.com" || location.origin==="https://www.13thoni.com" ||
+    (location.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(location.hostname)));
+const runActivityBrowserKey = "kowan-drift-run-browser-v1";
+
+function runActivityBrowser() {
+  try {
+    let key = localStorage.getItem(runActivityBrowserKey);
+    if (!key || !/^[a-f0-9]{32}$/.test(key)) {
+      key = crypto.randomUUID().replaceAll("-","");
+      localStorage.setItem(runActivityBrowserKey,key);
+    }
+    return key;
+  } catch {
+    return null;
+  }
+}
+
+function countRunStart(race) {
+  if (!runActivityAvailable || !settings.activityMetrics || race.tutorialRoad || race.expressway?.qa ||
+      navigator.globalPrivacyControl===true || navigator.doNotTrack==="1") return;
+  const mode = race.expressway ? "expressway" : race.dailyDrift ? "daily" : "endless";
+  void fetch("/thumb-drift/api/run-start",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"omit",
+    redirect:"error",
+    keepalive:true,
+    body:JSON.stringify({mode,browser:runActivityBrowser()})
+  }).catch(()=>{});
+}
+
+
 const id = name => document.getElementById(name);
 const game = id("game");
 const menu = id("menu");
@@ -37563,7 +37598,7 @@ const rangeDefaults = {
   masterVolume:.90,musicVolume:.70,effectsVolume:.84,engineVolume:1,tiresVolume:1,
   environmentVolume:1,garageVolume:.25,announcerVolume:1,brightness:1
 };
-const switchDefaults = {reducedEffects:null,showTelemetry:true,showTouchSplit:false,haptics:false,announcer:true};
+const switchDefaults = {reducedEffects:null,showTelemetry:true,showTouchSplit:false,haptics:false,announcer:true,activityMetrics:true};
 const performanceNotes = {
   low:"Lower resolution with fewer particles and ambient animations. Traffic and signals stay visible.",
   retro:"Chunkier pixels up close, with more detail for distant turns and traffic.",
@@ -37747,6 +37782,7 @@ for (const name of Object.keys(rangeDefaults)) {
   });
   control.addEventListener("change",saveSettings);
 }
+id("activityMetricsSetting").hidden = id("activityMetricsHelp").hidden = !runActivityAvailable;
 for (const name of Object.keys(switchDefaults)) {
   id(name).addEventListener("change",event => {
     settings[name] = event.target.checked;
@@ -38284,7 +38320,10 @@ function loop(now) {
   if (mode === "countdown") {
     launchElapsed+=dt;
     const count = Math.max(0,Math.ceil(launchDuration-launchElapsed));
-    if (!count) setMode("running");
+    if (!count) {
+      setMode("running");
+      countRunStart(run);
+    }
     launchHUD(count);
     drawWorld(run,settings.car,false,launchElapsed);
   } else if (mode === "running" || mode === "impact") {
